@@ -34,4 +34,4 @@ cd app && flutter pub get && flutter run \
 - [ ] Features complètes (jalon M3)
 - [ ] i18n FR/EN + release APK (jalon M4)
 
-Voir `docs/plan-adaptation.md` (cadrage) et `docs/plan-migration.md` (migration).
+Voir `AGENTS.md` (règles + état), `docs/design.md` (design M1), `docs/plan-migration.md` §6 (reste à faire exhaustif).
