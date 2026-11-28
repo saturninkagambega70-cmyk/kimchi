@@ -1,0 +1,30 @@
+import 'package:flutter/material.dart';
+
+import '../core/layout/kimchi_layout.dart';
+import '../core/theme/app_theme.dart';
+
+/// Pages takeover (fiche plat, checkout) : plein ecran, sans chrome du shell —
+/// comme `client-shell.tsx` (`/cart/checkout` et `/items/`).
+Future<T?> pushTakeover<T>(BuildContext context, Widget page) {
+  return Navigator.of(context, rootNavigator: true).push<T>(
+    MaterialPageRoute(
+      builder: (_) => ColoredBox(
+        color: KimchiColors.ivory,
+        child: SafeArea(
+          child: KimchiContentFrame(
+            backgroundColor: KimchiColors.ivory,
+            child: page,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Pages qui restent dans le shell (restaurant, categorie, panier, detail
+/// commande) — le header zone et le dock restent visibles.
+void pushInShell(BuildContext context, Widget page) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => page),
+  );
+}

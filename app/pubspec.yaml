@@ -1,0 +1,37 @@
+name: kimchi_client
+description: "Kimchi — interface client mobile (Flutter), Application mobile Kimchi — projet de classe Advanced Mobile Development."
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+  google_fonts: ^6.3.1
+  provider: ^6.1.5
+  cupertino_icons: ^1.0.8
+  shared_preferences: ^2.5.5
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
+  # Fonte Lucide uniquement : le package 0.257.0 (dernier publié, abandonné)
+  # est incompatible avec Flutter 3.44 (`IconData` finale) — les glyphes vivent
+  # dans `lib/core/theme/kimchi_icons.dart` (`LucideIcons.x`), la fonte vient d'ici.
+  lucide_icons: ^0.257.0
+  geolocator: ^13.0.1
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/i18n/fr.json
+    - assets/photos/
+    - assets/images/
