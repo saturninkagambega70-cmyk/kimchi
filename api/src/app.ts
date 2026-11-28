@@ -6,6 +6,11 @@ import { env } from "./config/env.js";
 import { connectDb } from "./lib/db.js";
 import { errorHandler } from "./lib/errors.js";
 import { healthRouter } from "./modules/health/health.routes.js";
+import { authRouter } from "./modules/auth/auth.routes.js";
+import { catalogRouter } from "./modules/catalog/catalog.routes.js";
+import { ordersRouter } from "./modules/orders/order.routes.js";
+import { socialRouter } from "./modules/social/social.routes.js";
+import { adminRouter } from "./modules/admin/admin.routes.js";
 
 export function createApp() {
   const app = express();
@@ -26,6 +31,11 @@ export function createApp() {
   );
 
   app.use(healthRouter);
+  app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1", catalogRouter);
+  app.use("/api/v1/orders", ordersRouter);
+  app.use("/api/v1", socialRouter);
+  app.use("/api/v1/admin", adminRouter);
 
   // 404 uniforme
   app.use((_req, res) => {

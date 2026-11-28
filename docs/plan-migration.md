@@ -62,3 +62,39 @@ Fichiers scratch de dev exclus de la copie : `crop_*.png`, `inspect_*.png`,
 
 L'ancien projet reste disponible : `git fetch origin archive/maquettes-quiz`
 depuis n'importe quel clone, ou branche `archive/maquettes-quiz` sur GitHub.
+
+---
+
+## 6. État d'avancement & reste à faire (2026-11-28, commit 2)
+
+### API — fait
+- Auth complet : register/login/refresh(rotatif+révocation)/logout, Argon2id, JWT 15 min, rate-limit `/auth/*`.
+- Catalog : `GET /zones`, `GET /restaurants` (pagination + zoneId + recherche `q`), `GET /restaurants/:id` (menu inclus), `openNow` calculé.
+- Orders : `POST /orders` (prix recalculés serveur, min order, horaires), `GET /orders` scopé par rôle, `GET /orders/:id` (404 anti-fuite), `PATCH /:id/status` (machine à états pure `canTransition`), `POST /:id/cancel`, `POST /:id/rating` (réception only delivered, moyenne resto recalculée).
+- Social : favorites (restaurant OU item) + addresses CRUD, scopés user.
+- Admin : `GET /admin/overview` (compteurs + CA livré), `PATCH /admin/restaurants/:id`.
+- Seed : 3 zones + Chez Awa / Le Baobab avec menus.
+- Typecheck clean, tests vitest verts.
+
+### API — reste à faire
+- [ ] Tests d'intégration DB (mongodb-memory-server) : auth flow, authz user B ≠ A par ressource, transitions invalides. Le postinstall mongodb-memory-server a été bloqué par allow-scripts → `npm approve-scripts mongodb-memory-server` ou install manuelle du binaire.
+- [ ] `PATCH /restaurants/:id` côté restaurant (le sien) — seul admin existe pour l'instant.
+- [ ] Menu CRUD restaurant (créer/modifier plats) — endpoints absents.
+- [ ] `docs/api.http` ou OpenAPI + table endpoints dans README.
+- [ ] Déploiement (Atlas + hosting) → `API_URL`.
+
+### App — reste à faire (le gros morceau)
+- [ ] `pubspec` : ajouter `flutter_bloc`, `dio`, `get_it`, `go_router`, `flutter_secure_storage`, `equatable`, `intl` ; retirer `provider` à la fin.
+- [ ] `core/error/` : `Result<T,Failure>` + sealed `Failure` (Network/Server(422)/Auth/Cache).
+- [ ] `core/network/` : `ApiClient` Dio (`--dart-define=API_URL`), `TokenStorage` (secure storage), interceptor refresh avec file `Completer` (anti-3×401), mapping erreurs → `Failure`.
+- [ ] `injection.dart` : composition root get_it.
+- [ ] `app/router.dart` : go_router + `StatefulShellRoute` 5 onglets + `redirect` guard sur `AuthBloc`.
+- [ ] Feature `auth` : `AuthBloc` + écrans login/register (UI Kimchi) —目前 app n'a que `account_signup`/`partner_signup` à réutiliser comme base visuelle.
+- [ ] Migrer features dans l'ordre : `catalog` (home/search/zones) → `restaurant`+`item` → `cart` (CartCubit optimistic) → `checkout` (422→champs) → `orders`+`order_detail` (polling) → `favorites` (optimistic+rollback) → `account`/`addresses` → `onboarding` (flag local) → espace restaurant + admin.
+- [ ] `bloc_test` par bloc (succès+échec) ; adapter les 11 tests widget existants.
+- [ ] Cache-then-network : cache JSON SharedPreferences pour `/restaurants` (F9).
+- [ ] i18n EN : `assets/i18n/en.json` + switch runtime + `intl` dates/nombres.
+- [ ] `flutter build apk --release` sur téléphone, tag `v1.0.0`, report/slides/vidéo.
+
+### App — architecture cible (rappel design.md §4)
+Chaque feature = `domain/` (entities + contrats repository, sans Flutter ni Dio) · `data/` (remote Dio + cache local, mapping Failure unique) · `presentation/` (bloc + écrans). Les écrans existants gardent leur UI ; seuls les accès `context.read/watch<AppState>` (58 occurrences, 23 fichiers) sont remplacés par les blocs.
