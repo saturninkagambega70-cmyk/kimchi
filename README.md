@@ -84,6 +84,21 @@ transitions de commande passent toujours par la machine à états pure
 `canTransition()` (`placed → accepted → preparing → ready → picked_up → delivered`,
 `cancelled` depuis `placed`/`accepted` selon l'acteur).
 
+## Comptes de test (démo M4)
+
+API déployée : `https://kimchi-api-5jn7.onrender.com`. Ces comptes sont créés
+par `npm run seed` (upsert idempotent) et présents sur la base déployée :
+
+| Rôle | Email | Mot de passe | Usage dans la démo |
+|---|---|---|---|
+| `customer` | `client@kimchi.bf` | `Client1234!` | parcours client : catalogue → panier → commande → suivi |
+| `restaurant` | `chezawa@kimchi.bf` | `Resto1234!` | file des commandes de Chez Awa, transitions de statut |
+| `admin` | `admin@kimchi.bf` | `Admin1234!` | vue d'ensemble, gestion des restaurants |
+
+Un visiteur peut aussi parcourir le catalogue et le menu en invité ; un compte
+est demandé seulement pour commander et suivre. Les inscriptions clientes
+libres restent possibles via `POST /auth/register`.
+
 ## Tests
 
 ```bash
@@ -118,6 +133,8 @@ Sur un système sans `dnf`, installer `libssl3` (Debian/Ubuntu) ou définir
       restaurant, orders + machine à états, favoris, adresses, admin
 - [x] `api/` : typecheck clean, tests unitaires + intégration DB verts
 - [x] `docs/api.http` + table des endpoints ci-dessus
+- [x] `docs/design.pdf` (8 pages, généré depuis `docs/design.md`) — jalon M1
+- [x] Comptes de test des 3 rôles sur l'API déployée (issue #10)
 - [x] i18n EN : `assets/i18n/en.json` complet, switch FR/EN persistant dans
       **Profil → Langue**, dates/montants/distance localisés via `intl`
 - [x] APK release : `app/build/app/outputs/flutter-apk/app-release.apk`

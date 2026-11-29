@@ -80,6 +80,10 @@ async function main() {
       email: "chezawa@kimchi.bf", password: "Resto1234!", name: "Chez Awa",
       role: "restaurant", restaurant: awa,
     },
+    {
+      email: "client@kimchi.bf", password: "Client1234!", name: "Client Demo",
+      role: "customer", restaurant: null,
+    },
   ];
   for (const u of testUsers) {
     const passwordHash = await argon2.hash(u.password, { type: argon2.argon2id });
@@ -99,7 +103,7 @@ async function main() {
   }
 
   console.log(
-    "Seed terminé :", ZONES.length, "zones, 2 restaurants, menus, 2 comptes de test.",
+    "Seed terminé :", ZONES.length, "zones, 2 restaurants, menus, 3 comptes de test.",
   );
   process.exit(0);
 }
