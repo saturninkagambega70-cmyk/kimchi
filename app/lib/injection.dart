@@ -3,6 +3,8 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/shell_cubit.dart';
+import 'core/i18n/locale_cubit.dart';
+import 'core/i18n/locale_storage.dart';
 import 'core/location/geolocator_location_service.dart';
 import 'core/location/location_service.dart';
 import 'core/network/api_client.dart';
@@ -92,6 +94,7 @@ Future<void> configureDependencies({
   final favoritesLocal = _defaultFavoritesStorage(prefs);
   final addressesLocal = _defaultAddressStorage(prefs);
   final profile = _defaultProfileStorage(prefs);
+  final localeStorage = _defaultLocaleStorage(prefs);
 
   sl
     ..registerLazySingleton<TokenStorage>(() => storage)
@@ -104,6 +107,11 @@ Future<void> configureDependencies({
     ..registerLazySingleton<OnboardingStorage>(() => onboarding)
     ..registerLazySingleton<FavoritesLocalStorage>(() => favoritesLocal)
     ..registerLazySingleton<AddressLocalStorage>(() => addressesLocal)
+    ..registerLazySingleton<LocaleStorage>(() => localeStorage)
+    // Langue courante : lue au demarrage, persistee a chaque changement.
+    ..registerLazySingleton<LocaleCubit>(
+      () => LocaleCubit(storage: sl<LocaleStorage>()),
+    )
     // État d'UI partagé par le shell et les écrans : aucune logique métier.
     ..registerLazySingleton<ShellCubit>(ShellCubit.new)
     ..registerLazySingleton<DeliveryCubit>(DeliveryCubit.new)
@@ -275,5 +283,10 @@ AddressLocalStorage _defaultAddressStorage(SharedPreferences? prefs) =>
 ProfileStorage _defaultProfileStorage(SharedPreferences? prefs) => prefs != null
     ? SharedPreferencesProfileStorage(prefs)
     : InMemoryProfileStorage();
+
+LocaleStorage _defaultLocaleStorage(SharedPreferences? prefs) =>
+    prefs != null
+    ? SharedPreferencesLocaleStorage(prefs)
+    : InMemoryLocaleStorage();
 
 Future<void> resetDependencies() => sl.reset();

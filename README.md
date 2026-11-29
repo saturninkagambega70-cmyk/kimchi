@@ -118,9 +118,16 @@ Sur un système sans `dnf`, installer `libssl3` (Debian/Ubuntu) ou définir
       restaurant, orders + machine à états, favoris, adresses, admin
 - [x] `api/` : typecheck clean, tests unitaires + intégration DB verts
 - [x] `docs/api.http` + table des endpoints ci-dessus
-- [ ] Features app restantes + i18n EN + release APK (jalons M3/M4)
+- [x] i18n EN : `assets/i18n/en.json` complet, switch FR/EN persistant dans
+      **Profil → Langue**, dates/montants/distance localisés via `intl`
+- [x] APK release : `app/build/app/outputs/flutter-apk/app-release.apk`
+      (`flutter build apk --release --dart-define=API_URL=https://kimchi-api-5jn7.onrender.com`)
+      — signature v2 vérifiée, `versionName 1.0.0`
+- [ ] Installation + démo sur un téléphone réel (issue #11) : nécessite un
+      appareil Android connecté (API déployée, elle, opérationnelle)
 - [x] Déploiement API : `https://kimchi-api-5jn7.onrender.com` (Render + Atlas,
       seedée) — `flutter run --dart-define=API_URL=https://kimchi-api-5jn7.onrender.com`
+- [ ] Features app restantes (M3) + `report.pdf`/`slides.pdf`/vidéo (M4)
 
 Voir `AGENTS.md` (règles + état), `docs/design.md` (design M1),
 `docs/plan-migration.md` §6 (reste à faire exhaustif).

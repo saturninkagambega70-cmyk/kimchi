@@ -4,6 +4,8 @@ import 'package:get_it/get_it.dart';
 
 import 'package:kimchi_client/app/shell_cubit.dart';
 import 'package:kimchi_client/core/error/errors.dart';
+import 'package:kimchi_client/core/i18n/locale_cubit.dart';
+import 'package:kimchi_client/core/i18n/locale_storage.dart';
 import 'package:kimchi_client/features/account/data/profile_storage.dart';
 import 'package:kimchi_client/features/account/domain/entities/address.dart';
 import 'package:kimchi_client/features/account/domain/repositories/address_repository.dart';
@@ -245,7 +247,10 @@ class AppHarness {
     Iterable<FavoriteTarget> favorites = const [],
     Iterable<Address> addresses = const [],
     String? displayName,
+    LocaleCubit? locale,
   }) : cart = cart ?? CartCubit(storage: InMemoryCartStorage()),
+       locale =
+           locale ?? LocaleCubit(storage: InMemoryLocaleStorage()),
        auth =
            auth ??
            TestAuthBloc(
@@ -272,6 +277,7 @@ class AppHarness {
 
   final ShellCubit shell = ShellCubit();
   final CartCubit cart;
+  final LocaleCubit locale;
   final CatalogBloc catalog;
   final DeliveryCubit delivery = DeliveryCubit();
   final AuthBloc auth;
@@ -299,6 +305,7 @@ class AppHarness {
     return MultiBlocProvider(
       providers: [
         BlocProvider<ShellCubit>.value(value: shell),
+        BlocProvider<LocaleCubit>.value(value: locale),
         BlocProvider<CartCubit>.value(value: cart),
         BlocProvider<DeliveryCubit>.value(value: delivery),
         BlocProvider<AuthBloc>.value(value: auth),

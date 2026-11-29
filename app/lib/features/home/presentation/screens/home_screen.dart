@@ -28,6 +28,7 @@ import '../../../categories/presentation/screens/category_screen.dart';
 import '../widgets/promo_banner.dart';
 import '../../../../app/navigation.dart';
 import '../../../../app/shell_cubit.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Home client — portage de `home/page.tsx` : salutation chaleureuse, pilule de
 /// recherche vers la recherche, rail d'icones de categories arrondies (les 3
@@ -81,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen> {
             restaurantName:
                 apiRestaurantNames[order.restaurantId] ?? order.restaurantName,
             detail: t('client.orders.detail.placedAt', {
-              'at': _formatDay(order.placedAt),
+              'at': formatDay(order.placedAt),
             }),
             // Prix réellement payé, calculé côté serveur à la commande.
             priceXof: line.unitPriceXof,
@@ -90,11 +91,6 @@ class _HomeScreenState extends State<HomeScreen> {
       }
     }
     return result;
-  }
-
-  static String _formatDay(DateTime at) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(at.day)}/${two(at.month)}/${at.year}';
   }
 
   @override

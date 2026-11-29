@@ -1,42 +1,79 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/widgets.dart' show Locale;
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
-/// i18n Kimchi — le catalogue FR (`assets/i18n/fr.json`) est la source de verite,
-/// copie tel quel depuis `kimchi-client-web/src/i18n/fr.json` (BR-13 : le
-/// francais est la langue source ; aucune chaine codee en dur dans l'UI).
+/// i18n Kimchi — les catalogues (`assets/i18n/fr.json` et `en.json`) sont la
+/// source de verite : aucune chaine codee en dur dans l'UI (BR-13).
+///
+/// Le francais reste la langue source ; l'anglais est une traduction complete.
+/// Le changement de langue est pilote par [LocaleCubit] et persiste via
+/// [LocaleStorage].
 ///
 /// Usage : `t('client.home.title')` et `t('client.card.prep', {'min': 20})`.
 class I18n {
-  static late final Map<String, dynamic> _fr;
+  static const List<Locale> supportedLocales = [
+    Locale('fr'),
+    Locale('en'),
+  ];
+
+  static final Map<String, Map<String, dynamic>> _catalogs = {};
+  static Locale _locale = const Locale('fr');
   static bool _loaded = false;
+
+  static Locale get locale => _locale;
+  static String get localeName => _locale.languageCode;
 
   static Future<void> load() async {
     if (_loaded) return;
-    final raw = await rootBundle.loadString('assets/i18n/fr.json');
-    _fr = jsonDecode(raw) as Map<String, dynamic>;
+    final raw = await Future.wait([
+      rootBundle.loadString('assets/i18n/fr.json'),
+      rootBundle.loadString('assets/i18n/en.json'),
+    ]);
+    _catalogs['fr'] = jsonDecode(raw[0]) as Map<String, dynamic>;
+    _catalogs['en'] = jsonDecode(raw[1]) as Map<String, dynamic>;
+    // Les formats de date localises (fr/en) sont disponibles avant le premier
+    // build : aucun `DateFormat` ne doit lever au demarrage.
+    await initializeDateFormatting();
+    Intl.defaultLocale = _locale.languageCode;
     _loaded = true;
+  }
+
+  /// Applique une langue supportee. L'appelant (LocaleCubit) se charge de
+  /// notifier l'arbre pour reconstruire `MaterialApp`.
+  static void setLocale(Locale value) {
+    final code = value.languageCode;
+    if (!supportedLocales.any((locale) => locale.languageCode == code)) return;
+    if (_locale.languageCode == code) return;
+    _locale = Locale(code);
+    Intl.defaultLocale = code;
   }
 
   /// Traduction par cle pointee, avec remplacement `{placeholder}`.
   /// Retombe sur la cle elle-meme si absente (echec visible en prototype).
   static String t(String key, [Map<String, Object>? params]) {
-    dynamic node = _fr;
+    final value =
+        _lookup(_catalogs[localeName], key) ?? _lookup(_catalogs['fr'], key);
+    if (value == null) return key;
+    var out = value;
+    params?.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
+    return out;
+  }
+
+  static String? _lookup(Map<String, dynamic>? catalog, String key) {
+    dynamic node = catalog;
     for (final part in key.split('.')) {
-      if (node is! Map || !node.containsKey(part)) return key;
+      if (node is! Map || !node.containsKey(part)) return null;
       final value = node[part];
       if (value is Map) {
         node = value;
         continue;
       }
-      if (value is String) {
-        var out = value;
-        params?.forEach((k, v) => out = out.replaceAll('{$k}', '$v'));
-        return out;
-      }
-      return key;
+      return value is String ? value : null;
     }
-    return key;
+    return null;
   }
 }
 

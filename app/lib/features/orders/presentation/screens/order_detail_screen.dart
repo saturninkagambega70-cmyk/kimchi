@@ -11,6 +11,7 @@ import '../../domain/entities/order.dart';
 import '../bloc/order_detail_bloc.dart';
 import '../order_view_adapters.dart';
 import '../widgets/order_views.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Suivi de commande (s07, AC5 / FR-08) — portage de `orders/[id]/page.tsx` :
 /// le sentier de checkpoints avec horodatages serveur, l'etat de l'argent et le
@@ -20,11 +21,6 @@ class OrderDetailScreen extends StatelessWidget {
   const OrderDetailScreen({super.key, required this.orderId});
 
   final String orderId;
-
-  static String _fmt(DateTime at) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(at.day)}/${two(at.month)}/${at.year} ${two(at.hour)}:${two(at.minute)}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +121,7 @@ class OrderDetailScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   Text(
                     t('client.orders.detail.placedAt', {
-                      'at': _fmt(order.placedAt),
+                      'at': formatDateTime(order.placedAt),
                     }),
                     style: TextStyle(
                       fontSize: 12,

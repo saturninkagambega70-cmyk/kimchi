@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/models/models.dart' as legacy;
+import 'package:kimchi_client/core/utils/dates.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/orders/domain/entities/order.dart';
 import 'package:kimchi_client/features/orders/presentation/screens/order_detail_screen.dart';
@@ -88,7 +89,10 @@ void main() {
     expect(find.text(refusedLabel), findsNothing);
     expect(find.textContaining(t('client.orders.held')), findsNothing);
     expect(find.textContaining('Montant sécurisé'), findsNothing);
-    expect(find.textContaining('29/11/2026 12:00'), findsOneWidget);
+    expect(
+      find.textContaining(formatDateTime(DateTime(2026, 11, 29, 12, 0))),
+      findsOneWidget,
+    );
   });
 
   testWidgets('liste /orders : une commande en cours garde ses fonds détenus', (

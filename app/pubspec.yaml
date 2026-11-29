@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   google_fonts: ^6.3.1
   cupertino_icons: ^1.0.8
   shared_preferences: ^2.5.5
@@ -41,5 +43,6 @@ flutter:
 
   assets:
     - assets/i18n/fr.json
+    - assets/i18n/en.json
     - assets/photos/
     - assets/images/

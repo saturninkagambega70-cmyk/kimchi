@@ -47,6 +47,8 @@ void main() {
     await I18n.load();
   });
 
+  tearDown(() => I18n.setLocale(const Locale('fr')));
+
   testWidgets('invite : empty states différenciés + préférences plates', (
     tester,
   ) async {
@@ -94,6 +96,23 @@ void main() {
     final harness = await _pumpAccount(tester, signedIn: true);
     expect(tester.takeException(), isNull);
     expect(find.text(t('account.signOut')), findsOneWidget);
+    await harness.dispose();
+  });
+
+  testWidgets('langue : le selecteur bascule FR → EN en direct', (tester) async {
+    final harness = await _pumpAccount(tester);
+    expect(find.text('Français'), findsOneWidget);
+
+    await tester.tap(find.text(t('account.language')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('account.languagePickerTitle')), findsOneWidget);
+
+    await tester.tap(find.text(t('account.languageEnglish')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('English'), findsWidgets);
+    expect(t('account.title'), 'Profile');
+    expect(harness.locale.state.languageCode, 'en');
     await harness.dispose();
   });
 }

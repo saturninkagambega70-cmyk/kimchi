@@ -5,6 +5,7 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/layout/kimchi_layout.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/kimchi_icons.dart';
+import '../../../../core/utils/dates.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../widgets/empty_state.dart';
 import '../../../../widgets/press_scale.dart';
@@ -302,7 +303,9 @@ class _OrderCard extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            t('restaurant.orders.receivedAt', {'at': _time(order.placedAt)}),
+            t('restaurant.orders.receivedAt', {
+              'at': formatTime(order.placedAt),
+            }),
             style: KimchiTheme.caption,
           ),
           const SizedBox(height: 8),
@@ -375,8 +378,4 @@ String _actionLabelKey(OrderStatus next) => switch (next) {
   _ => 'restaurant.orders.actions.saving',
 };
 
-String _time(DateTime at) {
-  final local = at.toLocal();
-  return '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}';
-}
+

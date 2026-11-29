@@ -509,7 +509,7 @@ class CartSummary extends StatelessWidget {
             if (distance != null)
               _SummaryRow(
                 label: t('client.cart.distanceEstimate', {
-                  'km': formatDistanceKm(distance),
+                  'km': formatDistanceKm(distance, locale: I18n.localeName),
                 }),
                 value: '',
               ),

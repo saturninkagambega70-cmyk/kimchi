@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/app/router.dart';
 import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
+import 'package:kimchi_client/core/i18n/locale_cubit.dart';
 import 'package:kimchi_client/core/network/token_storage.dart';
 import 'package:kimchi_client/core/utils/money.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
@@ -74,7 +75,12 @@ void main() {
     final auth = sl<AuthBloc>();
     final router = createAppRouter(authBloc: auth);
     await tester.pumpWidget(
-      KimchiApp(authBloc: auth, cartCubit: sl<CartCubit>(), router: router),
+      KimchiApp(
+        authBloc: auth,
+        cartCubit: sl<CartCubit>(),
+        localeCubit: sl<LocaleCubit>(),
+        router: router,
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));

@@ -65,7 +65,8 @@ flutter analyze && flutter test # analyze DOIT rester clean (CI l'exige)
 - Argon2id/bcrypt, JWT courts + refresh rotatif hashé — fait côté API.
 - ≥3 ressources liées : restaurants → menuItems → orders → favorites/addresses. ✅
 - Rôles `customer`/`restaurant`/`admin` avec authz objet + rôle — partiellement fait (API), app à faire.
-- Feature avancée choisie : **i18n FR/EN** (catalogue FR existe, ajouter `en.json` + switch runtime).
+- Feature avancée livrée : **i18n FR/EN** (`fr.json` source, `en.json` complet,
+  switch runtime persistant via `LocaleCubit`, formats `intl` — voir `core/i18n/`).
 - Interdits : backend-as-a-service pour les données, state management autre que BLoC/Cubit, code inexplicable.
 
 ## Pièges connus

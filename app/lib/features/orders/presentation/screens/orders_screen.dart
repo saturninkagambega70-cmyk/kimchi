@@ -25,6 +25,7 @@ import '../../domain/entities/order.dart';
 import '../bloc/orders_bloc.dart';
 import '../order_view_adapters.dart';
 import '../widgets/order_views.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Commandes en 2 étapes quand le panier est rempli : 1. édition (ajouter /
 /// enlever / supprimer), 2. récapitulatif final + commande. Puis historique.
@@ -203,8 +204,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             const SizedBox(height: 4),
                             Text(
                               order.status.fundsHeld
-                                  ? '${_fmt(order.placedAt)} · ${t('client.orders.held')}'
-                                  : _fmt(order.placedAt),
+                                  ? '${formatDateTime(order.placedAt)} · ${t('client.orders.held')}'
+                                  : formatDateTime(order.placedAt),
                               style: KimchiTheme.caption,
                             ),
                             Text(
@@ -274,10 +275,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  static String _fmt(DateTime at) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(at.day)}/${two(at.month)}/${at.year} ${two(at.hour)}:${two(at.minute)}';
-  }
 }
 
 /// Étape 2 — récapitulatif final : lignes, sous-total, Commander (gate
