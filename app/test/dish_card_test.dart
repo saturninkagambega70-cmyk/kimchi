@@ -26,10 +26,7 @@ Future<AppState?> _pumpCard(
   );
   await tester.pumpWidget(
     appState != null
-        ? ChangeNotifierProvider<AppState>.value(
-            value: appState,
-            child: widget,
-          )
+        ? ChangeNotifierProvider<AppState>.value(value: appState, child: widget)
         : widget,
   );
   await tester.pump();
@@ -88,30 +85,26 @@ void main() {
     expect(tapped, isTrue);
   });
 
-  testWidgets(
-    'affiche le bouton favori au-dessus du bouton d ajout rapide',
-    (tester) async {
-      final state = await _pumpCard(
-        tester,
-        _card(
-          dishId: 'item_awa_riz_gras',
-          onQuickAdd: () {},
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.byType(FavoriteButton), findsOneWidget);
-      expect(find.byIcon(LucideIcons.plus), findsOneWidget);
+  testWidgets('affiche le bouton favori au-dessus du bouton d ajout rapide', (
+    tester,
+  ) async {
+    final state = await _pumpCard(
+      tester,
+      _card(dishId: 'item_awa_riz_gras', onQuickAdd: () {}),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.byType(FavoriteButton), findsOneWidget);
+    expect(find.byIcon(LucideIcons.plus), findsOneWidget);
 
-      final favoriteCenter = tester.getCenter(find.byType(FavoriteButton));
-      final addCenter = tester.getCenter(find.byIcon(LucideIcons.plus));
+    final favoriteCenter = tester.getCenter(find.byType(FavoriteButton));
+    final addCenter = tester.getCenter(find.byIcon(LucideIcons.plus));
 
-      // Le bouton like est situe verticalement au-dessus du bouton +
-      expect(favoriteCenter.dy, lessThan(addCenter.dy));
-      // Les deux boutons sont alignes sur le meme axe horizontal
-      expect((favoriteCenter.dx - addCenter.dx).abs(), lessThan(1.0));
-      state?.dispose();
-    },
-  );
+    // Le bouton like est situe verticalement au-dessus du bouton +
+    expect(favoriteCenter.dy, lessThan(addCenter.dy));
+    // Les deux boutons sont alignes sur le meme axe horizontal
+    expect((favoriteCenter.dx - addCenter.dx).abs(), lessThan(1.0));
+    state?.dispose();
+  });
 
   testWidgets(
     'le tap sur le bouton favori bascule le favori sans declencher onTap de la carte',

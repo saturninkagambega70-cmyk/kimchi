@@ -88,11 +88,11 @@ class _FavoriteButtonState extends State<FavoriteButton>
           ]).animate(_pop),
           child: bare
               ? Icon(
-                  favorited
-                      ? LucideIcons.heart
-                      : LucideIcons.heart,
+                  favorited ? LucideIcons.heart : LucideIcons.heart,
                   size: 22,
-                  color: favorited ? KimchiColors.primary : KimchiColors.inkSoft,
+                  color: favorited
+                      ? KimchiColors.primary
+                      : KimchiColors.inkSoft,
                 )
               : Container(
                   width: filled ? 32 : 28,
@@ -104,7 +104,9 @@ class _FavoriteButtonState extends State<FavoriteButton>
                   child: Icon(
                     favorited ? LucideIcons.heart : LucideIcons.heart,
                     size: filled ? 18 : 16,
-                    color: favorited ? KimchiColors.primary : KimchiColors.inkSoft,
+                    color: favorited
+                        ? KimchiColors.primary
+                        : KimchiColors.inkSoft,
                   ),
                 ),
         ),

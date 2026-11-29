@@ -112,7 +112,8 @@ class CartLinesEditor extends StatelessWidget {
         ],
         const SizedBox(height: 16),
         CartContinueCta(
-          enabled: !state.cartEmpty &&
+          enabled:
+              !state.cartEmpty &&
               !state.cartHasUnavailable &&
               ids.every((id) {
                 final r = Catalog.restaurantById(id);
@@ -166,7 +167,9 @@ class _GroupBlock extends StatelessWidget {
         // Carte profil du resto — avatar + nom + zone, tap = menu.
         PressScale(
           onTap: () => pushInShell(
-              context, RestaurantScreen(restaurantId: restaurant.id)),
+            context,
+            RestaurantScreen(restaurantId: restaurant.id),
+          ),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -241,7 +244,8 @@ class _GroupBlock extends StatelessWidget {
         CartSummary(
           restaurant: restaurant,
           subtotalXof: state.subtotalXofByRestaurant(restaurantId),
-          gateSatisfied: state.deliveryPin != null &&
+          gateSatisfied:
+              state.deliveryPin != null &&
               state.deliveryFees.containsKey(restaurantId),
           feeXof: state.deliveryFees[restaurantId],
           distanceKm: state.deliveryDistances[restaurantId],
@@ -283,10 +287,7 @@ class CartLineCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  formatXof(line.priceXof),
-                  style: KimchiTheme.price,
-                ),
+                Text(formatXof(line.priceXof), style: KimchiTheme.price),
                 if (line.note != null) ...[
                   const SizedBox(height: 4),
                   Text(
@@ -438,10 +439,7 @@ class CartSummary extends StatelessWidget {
                 }),
                 value: '',
               ),
-            _SummaryRow(
-              label: t('client.cart.fee'),
-              value: formatXof(feeXof!),
-            ),
+            _SummaryRow(label: t('client.cart.fee'), value: formatXof(feeXof!)),
             const Divider(height: 20, color: KimchiColors.sandStrong),
             _SummaryRow(
               label: t('client.cart.total'),
@@ -450,10 +448,7 @@ class CartSummary extends StatelessWidget {
               valueColor: KimchiColors.primary,
             ),
           ] else ...[
-            _SummaryRow(
-              label: t('client.cart.feeNextStep'),
-              value: '',
-            ),
+            _SummaryRow(label: t('client.cart.feeNextStep'), value: ''),
           ],
           if (belowMinimum) ...[
             const SizedBox(height: 12),

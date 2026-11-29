@@ -14,7 +14,12 @@ class KimchiPromoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       // Padding top de 28.0 pour laisser l'espace au dépassement de la mascotte en haut
-      padding: const EdgeInsets.only(top: 28.0, bottom: 8.0, left: 16.0, right: 16.0),
+      padding: const EdgeInsets.only(
+        top: 28.0,
+        bottom: 8.0,
+        left: 16.0,
+        right: 16.0,
+      ),
       child: Stack(
         clipBehavior: Clip.none, // OBLIGATOIRE pour l'effet de débordement
         children: [
@@ -27,10 +32,7 @@ class KimchiPromoBanner extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xFFFDF7F2), // Fond crème/sand
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFF0EBE8),
-                width: 1,
-              ),
+              border: Border.all(color: const Color(0xFFF0EBE8), width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -38,7 +40,10 @@ class KimchiPromoBanner extends StatelessWidget {
               children: [
                 // Tag "BON APPÉTIT"
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFDECE9),
                     borderRadius: BorderRadius.circular(12),
@@ -75,7 +80,10 @@ class KimchiPromoBanner extends StatelessWidget {
                   onTap: onTap,
                   borderRadius: BorderRadius.circular(20),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFF1E1018),
                       borderRadius: BorderRadius.circular(20),
@@ -92,7 +100,11 @@ class KimchiPromoBanner extends StatelessWidget {
                           ),
                         ),
                         SizedBox(width: 4),
-                        Icon(Icons.arrow_forward, size: 14, color: Colors.white),
+                        Icon(
+                          Icons.arrow_forward,
+                          size: 14,
+                          color: Colors.white,
+                        ),
                       ],
                     ),
                   ),
@@ -105,10 +117,10 @@ class KimchiPromoBanner extends StatelessWidget {
           // 2. MASCOTTE POSITIONNÉE EN OVERFLOW À DROITE
           // -------------------------------------------------------------
           Positioned(
-            right: 0,     // Totalement calée à droite
-            top: -24,    // Dépassement vers le haut de 24px
-            bottom: -2,   // S'aligne en bas de la carte
-            width: 140,   // Largeur fixe réservée à la mascotte sur la droite
+            right: 0, // Totalement calée à droite
+            top: -24, // Dépassement vers le haut de 24px
+            bottom: -2, // S'aligne en bas de la carte
+            width: 140, // Largeur fixe réservée à la mascotte sur la droite
             child: IgnorePointer(
               child: Image.asset(
                 'assets/images/kimchi_mascot.png',

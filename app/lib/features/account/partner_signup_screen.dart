@@ -57,7 +57,10 @@ class _PartnerSignupScreenState extends State<PartnerSignupScreen> {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),
@@ -73,12 +76,18 @@ class _PartnerSignupScreenState extends State<PartnerSignupScreen> {
                 color: KimchiColors.sand,
                 borderRadius: BorderRadius.circular(KimchiRadius.x2l),
               ),
-              child: const Icon(LucideIcons.store,
-                  size: 28, color: KimchiColors.primary),
+              child: const Icon(
+                LucideIcons.store,
+                size: 28,
+                color: KimchiColors.primary,
+              ),
             ),
             const SizedBox(height: 12),
-            Text(t('signup.title'),
-                textAlign: TextAlign.center, style: KimchiTheme.h1),
+            Text(
+              t('signup.title'),
+              textAlign: TextAlign.center,
+              style: KimchiTheme.h1,
+            ),
             const SizedBox(height: 8),
             Text(
               t('signup.intro'),
@@ -94,7 +103,8 @@ class _PartnerSignupScreenState extends State<PartnerSignupScreen> {
                   color: KimchiColors.success.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                   border: Border.all(
-                      color: KimchiColors.success.withValues(alpha: 0.30)),
+                    color: KimchiColors.success.withValues(alpha: 0.30),
+                  ),
                 ),
                 child: Text(
                   t('account.helpPartnerA'),
@@ -114,14 +124,23 @@ class _PartnerSignupScreenState extends State<PartnerSignupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _field(_org, t('signup.orgName'), TextInputType.text),
-                    _field(_restaurant, t('signup.restaurantName'),
-                        TextInputType.text),
+                    _field(
+                      _restaurant,
+                      t('signup.restaurantName'),
+                      TextInputType.text,
+                    ),
                     _field(_admin, t('signup.adminName'), TextInputType.name),
-                    _field(_email, t('signup.adminEmail'),
-                        TextInputType.emailAddress),
-                    _field(_password, t('signup.adminPassword'),
-                        TextInputType.visiblePassword,
-                        obscure: true),
+                    _field(
+                      _email,
+                      t('signup.adminEmail'),
+                      TextInputType.emailAddress,
+                    ),
+                    _field(
+                      _password,
+                      t('signup.adminPassword'),
+                      TextInputType.visiblePassword,
+                      obscure: true,
+                    ),
                     const SizedBox(height: 8),
                     PressScale(
                       onTap: _valid
@@ -186,8 +205,10 @@ class _PartnerSignupScreenState extends State<PartnerSignupScreen> {
             decoration: InputDecoration(
               filled: true,
               fillColor: KimchiColors.surface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(KimchiRadius.lg),
                 borderSide: const BorderSide(color: KimchiColors.sandStrong),
@@ -228,7 +249,10 @@ class LegalScreen extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),

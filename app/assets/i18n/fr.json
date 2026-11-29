@@ -14,6 +14,37 @@
     "forgotPassword": "Mot de passe oublié ?",
     "continueWithGoogle": "Continuer avec Google"
   },
+  "auth": {
+    "loginTitle": "Se connecter",
+    "loginIntro": "Retrouvez vos favoris et vos commandes avec votre compte.",
+    "registerTitle": "Créer un compte",
+    "registerIntro": "Un compte garde vos favoris et votre historique sur ce téléphone.",
+    "nameLabel": "Votre nom",
+    "emailHint": "vous@exemple.com",
+    "passwordHint": "8 caractères minimum",
+    "submitLogin": "Se connecter",
+    "submitRegister": "Créer mon compte",
+    "noAccount": "Pas encore de compte ?",
+    "haveAccount": "Déjà un compte ?",
+    "switchToRegister": "Inscrivez-vous",
+    "switchToLogin": "Connectez-vous",
+    "working": "Connexion en cours…",
+    "retry": "Réessayer",
+    "errors": {
+      "network": "Pas de connexion — vérifiez le réseau et réessayez.",
+      "server": "Le service est indisponible — réessayez.",
+      "validation": "Vérifiez les champs indiqués.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "passwordTooShort": "8 caractères minimum.",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "nameRequired": "Saisissez votre nom.",
+      "emailTaken": "Cette adresse e-mail est déjà utilisée.",
+      "invalidCredentials": "Email ou mot de passe incorrect.",
+      "sessionExpired": "Session expirée — reconnectez-vous.",
+      "rateLimited": "Trop de tentatives, réessayez plus tard.",
+      "cache": "Stockage local indisponible — réessayez."
+    }
+  },
   "client": {
     "zone": "Zone : {zone}",
     "zoneLabel": "Choisir la zone",

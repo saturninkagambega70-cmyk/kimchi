@@ -57,14 +57,15 @@ class EmptyState extends StatelessWidget {
               child: Text(
                 hint!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14, height: 24 / 14, color: KimchiColors.inkSoft),
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 24 / 14,
+                  color: KimchiColors.inkSoft,
+                ),
               ),
             ),
           ],
-          if (action != null) ...[
-            const SizedBox(height: 8),
-            action!,
-          ],
+          if (action != null) ...[const SizedBox(height: 8), action!],
         ],
       ),
     );

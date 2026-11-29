@@ -89,8 +89,11 @@ class CartFloater extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronRight,
-                  size: 16, color: KimchiColors.ivory),
+              child: const Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: KimchiColors.ivory,
+              ),
             ),
           ],
         ),

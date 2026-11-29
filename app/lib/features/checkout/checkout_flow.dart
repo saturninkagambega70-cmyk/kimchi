@@ -24,7 +24,9 @@ class CheckoutFlow extends StatefulWidget {
 }
 
 enum _Step { phone, otp, verified }
+
 enum _PayStep { choose, processing, success, failed }
+
 enum _Provider { orange, moov }
 
 class _CheckoutFlowState extends State<CheckoutFlow> {
@@ -169,7 +171,10 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),
@@ -187,15 +192,16 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
               child: switch (_payStep) {
                 _PayStep.choose => _buildIdentityOrPay(state),
                 _PayStep.processing => _ProcessingView(
-                    providerLabel: t(
-                      _provider == _Provider.orange
-                          ? 'client.checkout.orange'
-                          : 'client.checkout.moov',
-                    ),
+                  providerLabel: t(
+                    _provider == _Provider.orange
+                        ? 'client.checkout.orange'
+                        : 'client.checkout.moov',
                   ),
+                ),
                 _PayStep.success => _SuccessView(orderIds: _createdOrderIds),
                 _PayStep.failed => _FailedView(
-                    onRetry: () => setState(() => _payStep = _PayStep.choose)),
+                  onRetry: () => setState(() => _payStep = _PayStep.choose),
+                ),
               },
             ),
           ),
@@ -364,7 +370,9 @@ class _PhoneStep extends StatelessWidget {
               filled: true,
               fillColor: KimchiColors.surface,
               contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 18),
+                horizontal: 16,
+                vertical: 18,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                 borderSide: const BorderSide(color: KimchiColors.sandStrong),
@@ -457,7 +465,9 @@ class _OtpStep extends StatelessWidget {
                         counterText: '',
                         filled: true,
                         fillColor: KimchiColors.surface,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 18,
+                        ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                           borderSide: BorderSide(
@@ -468,8 +478,9 @@ class _OtpStep extends StatelessWidget {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-                          borderSide:
-                              const BorderSide(color: KimchiColors.primary),
+                          borderSide: const BorderSide(
+                            color: KimchiColors.primary,
+                          ),
                         ),
                       ),
                       onChanged: (v) => onDigit(i, v),
@@ -505,7 +516,9 @@ class _OtpStep extends StatelessWidget {
                 onTap: onResend ?? () {},
                 child: Text(
                   cooldown > 0
-                      ? t('client.onboarding.otp.resendCooldown', {'s': cooldown})
+                      ? t('client.onboarding.otp.resendCooldown', {
+                          's': cooldown,
+                        })
                       : t('client.checkout.resend'),
                   style: TextStyle(
                     fontSize: 13,
@@ -570,11 +583,16 @@ class _VerifiedStep extends StatelessWidget {
               color: KimchiColors.success.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(KimchiRadius.x2l),
               border: Border.all(
-                  color: KimchiColors.success.withValues(alpha: 0.30)),
+                color: KimchiColors.success.withValues(alpha: 0.30),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.badgeCheck, size: 18, color: KimchiColors.success),
+                const Icon(
+                  LucideIcons.badgeCheck,
+                  size: 18,
+                  color: KimchiColors.success,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -602,8 +620,11 @@ class _VerifiedStep extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.mapPin,
-                      size: 18, color: KimchiColors.primary),
+                  const Icon(
+                    LucideIcons.mapPin,
+                    size: 18,
+                    color: KimchiColors.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -619,10 +640,7 @@ class _VerifiedStep extends StatelessWidget {
               ),
             )
           else
-            Text(
-              t('client.checkout.noOrderYet'),
-              style: KimchiTheme.caption,
-            ),
+            Text(t('client.checkout.noOrderYet'), style: KimchiTheme.caption),
           const SizedBox(height: 20),
 
           Text(t('client.checkout.payTitle'), style: KimchiTheme.h2),
@@ -679,8 +697,9 @@ class _VerifiedStep extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _PrimaryCta(
-            label: t('client.checkout.payCta',
-                {'total': formatXof(summary.grandTotalXof)}),
+            label: t('client.checkout.payCta', {
+              'total': formatXof(summary.grandTotalXof),
+            }),
             enabled: provider != null,
             onTap: onPay,
           ),
@@ -781,13 +800,13 @@ class _ProviderCard extends StatelessWidget {
               style: KimchiTheme.body.copyWith(fontWeight: FontWeight.w600),
             ),
             const Spacer(),
-            Icon(LucideIcons.shieldCheck,
-                size: 14, color: KimchiColors.inkSoft),
-            const SizedBox(width: 4),
-            Text(
-              t('client.checkout.secure'),
-              style: KimchiTheme.caption,
+            Icon(
+              LucideIcons.shieldCheck,
+              size: 14,
+              color: KimchiColors.inkSoft,
             ),
+            const SizedBox(width: 4),
+            Text(t('client.checkout.secure'), style: KimchiTheme.caption),
           ],
         ),
       ),
@@ -898,8 +917,11 @@ class _SuccessView extends StatelessWidget {
                   color: KimchiColors.success,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(LucideIcons.check,
-                    size: 44, color: Colors.white),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 44,
+                  color: Colors.white,
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -951,8 +973,11 @@ class _FailedView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(LucideIcons.alertCircle,
-                size: 48, color: KimchiColors.primary),
+            const Icon(
+              LucideIcons.alertCircle,
+              size: 48,
+              color: KimchiColors.primary,
+            ),
             const SizedBox(height: 16),
             Text(t('client.checkout.payFailed'), style: KimchiTheme.h2),
             const SizedBox(height: 8),

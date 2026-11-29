@@ -27,8 +27,12 @@ void main() {
     expect(back?.landmark, 'Face à la pharmacie');
     expect(SavedAddress.fromJson({'zoneId': 'x'}), isNull);
     expect(
-      SavedAddress.fromJson(
-          {'zoneId': 'x', 'landmark': 'y', 'lat': 'a', 'lng': 1}),
+      SavedAddress.fromJson({
+        'zoneId': 'x',
+        'landmark': 'y',
+        'lat': 'a',
+        'lng': 1,
+      }),
       isNull,
     );
   });
@@ -64,9 +68,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,
-        child: const MaterialApp(
-          home: AddressMapScreen(initialPin: null),
-        ),
+        child: const MaterialApp(home: AddressMapScreen(initialPin: null)),
       ),
     );
     await tester.pump();
@@ -81,7 +83,9 @@ void main() {
     final state = await pumpMap(tester);
     expect(find.text(t('client.address.where_to_deliver')), findsOneWidget);
     expect(
-      find.text(t('client.address.burkina_delivery_points', {'zone': 'Ouaga 2000'})),
+      find.text(
+        t('client.address.burkina_delivery_points', {'zone': 'Ouaga 2000'}),
+      ),
       findsOneWidget,
     );
     expect(find.text(t('client.location.noSavedAddress')), findsOneWidget);
@@ -99,12 +103,14 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     final state = AppState();
-    await state.saveAddress(const SavedAddress(
-      zoneId: 'ouaga-2000',
-      landmark: 'Portail rouge',
-      lat: 12.3714,
-      lng: -1.5197,
-    ));
+    await state.saveAddress(
+      const SavedAddress(
+        zoneId: 'ouaga-2000',
+        landmark: 'Portail rouge',
+        lat: 12.3714,
+        lng: -1.5197,
+      ),
+    );
     (ZonePoint, String)? result;
     await tester.pumpWidget(
       ChangeNotifierProvider.value(

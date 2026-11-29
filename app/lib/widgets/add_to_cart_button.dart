@@ -12,19 +12,14 @@ import 'press_scale.dart';
 /// - [AddToCartButton.pill] : Pilule d'ajout textuelle (« Ajouter » -> « Ajouté » 1,5s).
 /// - [AddToCartButton.icon] : Bouton circulaire compact (+) pour rails et cartes denses.
 class AddToCartButton extends StatefulWidget {
-  const AddToCartButton.pill({
-    super.key,
-    required this.item,
-  })  : onTap = null,
-        tooltip = null,
-        isIconVariant = false;
+  const AddToCartButton.pill({super.key, required this.item})
+    : onTap = null,
+      tooltip = null,
+      isIconVariant = false;
 
-  const AddToCartButton.icon({
-    super.key,
-    required this.onTap,
-    this.tooltip,
-  })  : item = null,
-        isIconVariant = true;
+  const AddToCartButton.icon({super.key, required this.onTap, this.tooltip})
+    : item = null,
+      isIconVariant = true;
 
   final MenuItemModel? item;
   final VoidCallback? onTap;
@@ -68,7 +63,11 @@ class _AddToCartButtonState extends State<AddToCartButton> {
                 color: KimchiColors.primary,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(LucideIcons.plus, size: 18, color: KimchiColors.ivory),
+              child: const Icon(
+                LucideIcons.plus,
+                size: 18,
+                color: KimchiColors.ivory,
+              ),
             ),
           ),
         ),

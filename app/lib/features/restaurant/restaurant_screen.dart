@@ -316,10 +316,10 @@ class _RateSheetState extends State<_RateSheet> {
           PressScale(
             onTap: () {
               context.read<AppState>().rateRestaurant(
-                    widget.restaurantId,
-                    stars: _stars,
-                    comment: _controller.text,
-                  );
+                widget.restaurantId,
+                stars: _stars,
+                comment: _controller.text,
+              );
               Navigator.of(context).maybePop();
             },
             child: Container(
@@ -366,8 +366,11 @@ class _PhoneSection extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const Icon(LucideIcons.phone,
-                  size: 18, color: KimchiColors.primary),
+              const Icon(
+                LucideIcons.phone,
+                size: 18,
+                color: KimchiColors.primary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -392,8 +395,11 @@ class _PhoneSection extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(LucideIcons.chevronRight,
-                  size: 20, color: KimchiColors.inkSoft),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: 20,
+                color: KimchiColors.inkSoft,
+              ),
             ],
           ),
         ),
@@ -421,7 +427,11 @@ class _GlassBackButton extends StatelessWidget {
           border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
           boxShadow: KimchiShadows.card,
         ),
-        child: const Icon(LucideIcons.chevronLeft, size: 22, color: KimchiColors.ink),
+        child: const Icon(
+          LucideIcons.chevronLeft,
+          size: 22,
+          color: KimchiColors.ink,
+        ),
       ),
     );
   }
@@ -481,7 +491,11 @@ class _PartnerChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.badgeCheck, size: 14, color: KimchiColors.primary),
+          const Icon(
+            LucideIcons.badgeCheck,
+            size: 14,
+            color: KimchiColors.primary,
+          ),
           const SizedBox(width: 4),
           Text(
             t('client.card.partenaire'),
@@ -591,7 +605,8 @@ class _InfoBandState extends State<_InfoBand> {
                   label: t('client.detail.reviewsSection'),
                   value: avisValue,
                   onTap: () => setState(() => _reviewsOpen = !_reviewsOpen),
-                ),              ],
+                ),
+              ],
             ),
           ),
           if (_reviewsOpen) ...[
@@ -704,52 +719,50 @@ class _InfoCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? const Border(left: BorderSide(color: KimchiColors.sandStrong))
-              : null,
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: KimchiColors.primary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: KimchiColors.inkSoft,
-                    ),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(left: BorderSide(color: KimchiColors.sandStrong))
+            : null,
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: KimchiColors.primary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: KimchiColors.inkSoft,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: KimchiColors.ink,
               ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: KimchiColors.ink,
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
     final onTap = this.onTap;
     return Expanded(
-      child: onTap == null
-          ? content
-          : PressScale(onTap: onTap, child: content),
+      child: onTap == null ? content : PressScale(onTap: onTap, child: content),
     );
   }
 }
@@ -870,7 +883,8 @@ class _MenuTabs extends StatelessWidget {
         const SizedBox(height: 12),
 
         // Cartes plats.
-        for (final item in shown) DishListItem(item: item, fromRestaurant: true),
+        for (final item in shown)
+          DishListItem(item: item, fromRestaurant: true),
 
         if (shown.isEmpty)
           Padding(
@@ -951,7 +965,9 @@ class _CategoryPill extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: selected ? KimchiColors.primary : KimchiColors.sandStrong,
+                color: selected
+                    ? KimchiColors.primary
+                    : KimchiColors.sandStrong,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -969,4 +985,3 @@ class _CategoryPill extends StatelessWidget {
     );
   }
 }
-

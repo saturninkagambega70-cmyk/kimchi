@@ -78,9 +78,9 @@ class AppState extends ChangeNotifier {
   }
 
   ClientZone get zone => Catalog.zones.firstWhere(
-        (z) => z.id == zoneId,
-        orElse: () => Catalog.zones.first,
-      );
+    (z) => z.id == zoneId,
+    orElse: () => Catalog.zones.first,
+  );
 
   void selectZone(String id) {
     zoneId = id;
@@ -154,8 +154,8 @@ class AppState extends ChangeNotifier {
   /// Fee effective du groupe : 0 en retrait, fee livrée sinon.
   int feeFor(String restaurantId) =>
       fulfillmentOf(restaurantId) == FulfillmentMode.pickup
-          ? 0
-          : (deliveryFees[restaurantId] ?? 1000);
+      ? 0
+      : (deliveryFees[restaurantId] ?? 1000);
 
   /// Un groupe est valide si : min atteint + (retrait autorisé | livrable).
   bool groupValid(String restaurantId) {
@@ -235,10 +235,12 @@ class AppState extends ChangeNotifier {
 
   /// Enregistre le repère courant (sans doublon exact position + repère).
   Future<void> saveAddress(SavedAddress address) async {
-    final duplicate = savedAddresses.any((a) =>
-        a.lat == address.lat &&
-        a.lng == address.lng &&
-        a.landmark == address.landmark);
+    final duplicate = savedAddresses.any(
+      (a) =>
+          a.lat == address.lat &&
+          a.lng == address.lng &&
+          a.landmark == address.landmark,
+    );
     if (duplicate) return;
     savedAddresses.add(address);
     notifyListeners();
@@ -341,12 +343,14 @@ class AppState extends ChangeNotifier {
     final cleaned = comment?.trim() ?? '';
     final list = restaurantReviews.putIfAbsent(restaurantId, () => []);
     list.removeWhere((r) => r.accountPhone == phone);
-    list.add(RestaurantReview(
-      accountPhone: phone,
-      stars: clamped,
-      comment: cleaned.length > 280 ? cleaned.substring(0, 280) : cleaned,
-      at: DateTime.now(),
-    ));
+    list.add(
+      RestaurantReview(
+        accountPhone: phone,
+        stars: clamped,
+        comment: cleaned.length > 280 ? cleaned.substring(0, 280) : cleaned,
+        at: DateTime.now(),
+      ),
+    );
     notifyListeners();
   }
 
@@ -389,13 +393,16 @@ class AppState extends ChangeNotifier {
   /// Fee par groupe = calculée si pin connu, sinon 0 (jamais de fee inventée ;
   /// le tunnel recalcule avant paiement).
   MultiRestaurantCheckoutSummary get checkoutSummary {
-    final groups = <({
-      RestaurantModel restaurant,
-      List<CartLine> lines,
-      int subtotalXof,
-      int feeXof,
-      int minOrderXof,
-    })>[];
+    final groups =
+        <
+          ({
+            RestaurantModel restaurant,
+            List<CartLine> lines,
+            int subtotalXof,
+            int feeXof,
+            int minOrderXof,
+          })
+        >[];
     for (final id in cartRestaurantIds) {
       final restaurant = Catalog.restaurantById(id);
       if (restaurant == null) continue;
@@ -411,15 +418,14 @@ class AppState extends ChangeNotifier {
       groups: groups,
       totalItemsCount: totalItemCount,
       totalFoodXof: grandTotalXof,
-      totalDeliveryFeeXof:
-          groups.fold(0, (sum, g) => sum + g.feeXof),
+      totalDeliveryFeeXof: groups.fold(0, (sum, g) => sum + g.feeXof),
     );
   }
 
   bool get cartHasUnavailable => cartLines.any((line) {
-        final item = Catalog.itemById(line.itemId);
-        return item != null && !item.available;
-      });
+    final item = Catalog.itemById(line.itemId);
+    return item != null && !item.available;
+  });
 
   /// Ajoute SANS réinitialiser les autres restaurants (s20).
   void addLine(MenuItemModel item, {int quantity = 1, String? note}) {
@@ -431,15 +437,17 @@ class AppState extends ChangeNotifier {
         note: cleaned != null && cleaned.isNotEmpty ? cleaned : null,
       );
     } else {
-      cartLines.add(CartLine(
-        itemId: item.id,
-        restaurantId: item.restaurantId,
-        name: item.name,
-        priceXof: item.priceXof,
-        quantity: quantity,
-        photoAsset: item.photoAsset,
-        note: cleaned != null && cleaned.isNotEmpty ? cleaned : null,
-      ));
+      cartLines.add(
+        CartLine(
+          itemId: item.id,
+          restaurantId: item.restaurantId,
+          name: item.name,
+          priceXof: item.priceXof,
+          quantity: quantity,
+          photoAsset: item.photoAsset,
+          note: cleaned != null && cleaned.isNotEmpty ? cleaned : null,
+        ),
+      );
     }
     notifyListeners();
   }
@@ -449,7 +457,9 @@ class AppState extends ChangeNotifier {
       cartLines.removeWhere((l) => l.itemId == itemId);
     } else {
       final index = cartLines.indexWhere((l) => l.itemId == itemId);
-      if (index >= 0) cartLines[index] = cartLines[index].copyWith(quantity: quantity);
+      if (index >= 0) {
+        cartLines[index] = cartLines[index].copyWith(quantity: quantity);
+      }
     }
     if (cartLines.isEmpty) {
       clearDeliveryGate();
@@ -500,19 +510,23 @@ class AppState extends ChangeNotifier {
     for (final id in cartRestaurantIds) {
       final restaurant = Catalog.restaurantById(id)!;
       _orderSeq += 1;
-      created.add(OrderModel(
-        id: 'order_${DateTime.now().millisecondsSinceEpoch}_$_orderSeq',
-        restaurantId: restaurant.id,
-        restaurantName: restaurant.name,
-        lines: List.of(linesByRestaurant(id)),
-        paymentMode: fulfillmentOf(id) == FulfillmentMode.pickup
-            ? PaymentMode.pickup
-            : paymentMode,
-        deliveryFeeXof: feeFor(id),
-        placedAt: DateTime.now(),
-        checkpoints: [OrderCheckpoint(status: OrderStatus.placed, at: DateTime.now())],
-        addressHint: addressHint ?? deliveryLandmark,
-      ));
+      created.add(
+        OrderModel(
+          id: 'order_${DateTime.now().millisecondsSinceEpoch}_$_orderSeq',
+          restaurantId: restaurant.id,
+          restaurantName: restaurant.name,
+          lines: List.of(linesByRestaurant(id)),
+          paymentMode: fulfillmentOf(id) == FulfillmentMode.pickup
+              ? PaymentMode.pickup
+              : paymentMode,
+          deliveryFeeXof: feeFor(id),
+          placedAt: DateTime.now(),
+          checkpoints: [
+            OrderCheckpoint(status: OrderStatus.placed, at: DateTime.now()),
+          ],
+          addressHint: addressHint ?? deliveryLandmark,
+        ),
+      );
     }
     for (final order in created.reversed) {
       orders.insert(0, order);
@@ -533,7 +547,9 @@ class AppState extends ChangeNotifier {
     for (var i = 0; i < orders.length; i++) {
       final order = orders[i];
       final status = order.status;
-      if (status == OrderStatus.delivered || status == OrderStatus.declined) continue;
+      if (status == OrderStatus.delivered || status == OrderStatus.declined) {
+        continue;
+      }
       final elapsed = DateTime.now().difference(order.placedAt).inSeconds;
       final isPickup = order.paymentMode == PaymentMode.pickup;
       for (final entry in _schedule.entries) {

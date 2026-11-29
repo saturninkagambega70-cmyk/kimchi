@@ -69,8 +69,9 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
     state.setContactPhone(_contactController.text);
     // Re-vérifie le pin pour CHAQUE groupe (fees via le gate multi-restos).
     final pin = _pin;
-    final needsPin = state.cartRestaurantIds
-        .any((id) => state.fulfillmentOf(id) == FulfillmentMode.delivery);
+    final needsPin = state.cartRestaurantIds.any(
+      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
+    );
     if (needsPin) {
       if (pin == null) return;
       final decisions = state.confirmDeliveryLocation(
@@ -91,8 +92,9 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final needsPin = state.cartRestaurantIds
-        .any((id) => state.fulfillmentOf(id) == FulfillmentMode.delivery);
+    final needsPin = state.cartRestaurantIds.any(
+      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
+    );
     final cta = infoCtaState(
       needsPin: needsPin,
       hasPin: _pin != null,
@@ -116,7 +118,10 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),
@@ -150,8 +155,7 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
                   state.setContactPhone(v);
                   setState(() {});
                 },
-                onInstructionsChanged: (v) =>
-                    state.setSpecialInstructions(v),
+                onInstructionsChanged: (v) => state.setSpecialInstructions(v),
                 onPromoChanged: (v) => state.setPromoCode(v),
                 onFulfillmentSelected: (id, m) {
                   state.setFulfillment(id, m);
@@ -195,7 +199,10 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
 class _TunnelProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final labels = [t('client.confirm.stepInfo'), t('client.confirm.stepPayment')];
+    final labels = [
+      t('client.confirm.stepInfo'),
+      t('client.confirm.stepPayment'),
+    ];
     return Column(
       children: [
         Row(
@@ -207,7 +214,9 @@ class _TunnelProgress extends StatelessWidget {
                   child: Container(
                     height: 6,
                     decoration: BoxDecoration(
-                      color: i == 0 ? KimchiColors.primary : KimchiColors.sandStrong,
+                      color: i == 0
+                          ? KimchiColors.primary
+                          : KimchiColors.sandStrong,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),

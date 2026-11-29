@@ -84,153 +84,164 @@ class _ItemScreenState extends State<ItemScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                  // Titre + description.
-                  Text(
-                    item.name,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.5,
-                      color: KimchiColors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 22 / 14,
-                      color: KimchiColors.inkSoft,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                      // Titre + description.
+                      Text(
+                        item.name,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.5,
+                          color: KimchiColors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.description,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          height: 22 / 14,
+                          color: KimchiColors.inkSoft,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
 
-                  // Badges : prepa reelle. La note n'existe pas dans les
-                  // donnees — jamais de « ★ - », aucune note inventee
-                  // (meme regle d'honnetete que partout dans l'app).
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      _Badge(
-                        icon: LucideIcons.clock,
-                        iconColor: KimchiColors.primary,
-                        label: t('client.item.prepIn', {
-                          'min': restaurant.prepTimeMin,
-                        }),
+                      // Badges : prepa reelle. La note n'existe pas dans les
+                      // donnees — jamais de « ★ - », aucune note inventee
+                      // (meme regle d'honnetete que partout dans l'app).
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          _Badge(
+                            icon: LucideIcons.clock,
+                            iconColor: KimchiColors.primary,
+                            label: t('client.item.prepIn', {
+                              'min': restaurant.prepTimeMin,
+                            }),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Carte restaurant partenaire.
+                      _RestaurantRow(
+                        restaurant: restaurant,
+                        zoneId: state.zoneId,
+                        fromRestaurant: widget.fromRestaurant,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Ingredients reels uniquement — masque si absents.
+                      if (item.ingredients != null &&
+                          item.ingredients!.isNotEmpty) ...[
+                        Text(
+                          t('client.item.ingredients'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: KimchiColors.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final ingredient in item.ingredients!)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: KimchiColors.sand,
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  ingredient,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: KimchiColors.ink,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                      ],
+
+                      // Note de commande (280 caracteres max, comme le web).
+                      Text(
+                        t('client.item.noteLabel'),
+                        style: KimchiTheme.body.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextField(
+                        controller: _noteController,
+                        maxLength: 280,
+                        maxLines: 2,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: KimchiColors.ink,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: t('client.item.notePlaceholder'),
+                          hintStyle: const TextStyle(
+                            fontSize: 13,
+                            color: KimchiColors.inkSoft,
+                          ),
+                          counterStyle: const TextStyle(
+                            color: KimchiColors.inkSoft,
+                            fontSize: 11,
+                          ),
+                          filled: true,
+                          fillColor: KimchiColors.surface,
+                          contentPadding: const EdgeInsets.all(12),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.lg,
+                            ),
+                            borderSide: const BorderSide(
+                              color: KimchiColors.sandStrong,
+                            ),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.lg,
+                            ),
+                            borderSide: const BorderSide(
+                              color: KimchiColors.primary,
+                            ),
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  // Carte restaurant partenaire.
-                  _RestaurantRow(
-                    restaurant: restaurant,
-                    zoneId: state.zoneId,
-                    fromRestaurant: widget.fromRestaurant,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Ingredients reels uniquement — masque si absents.
-                  if (item.ingredients != null &&
-                      item.ingredients!.isNotEmpty) ...[
-                    Text(
-                      t('client.item.ingredients'),
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: KimchiColors.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final ingredient in item.ingredients!)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: KimchiColors.sand,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              ingredient,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                                color: KimchiColors.ink,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                  ],
-
-                  // Note de commande (280 caracteres max, comme le web).
-                  Text(
-                    t('client.item.noteLabel'),
-                    style: KimchiTheme.body.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: _noteController,
-                    maxLength: 280,
-                    maxLines: 2,
-                    style: const TextStyle(fontSize: 14, color: KimchiColors.ink),
-                    decoration: InputDecoration(
-                      hintText: t('client.item.notePlaceholder'),
-                      hintStyle: const TextStyle(
-                        fontSize: 13,
-                        color: KimchiColors.inkSoft,
-                      ),
-                      counterStyle: const TextStyle(
-                        color: KimchiColors.inkSoft,
-                        fontSize: 11,
-                      ),
-                      filled: true,
-                      fillColor: KimchiColors.surface,
-                      contentPadding: const EdgeInsets.all(12),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(KimchiRadius.lg),
-                        borderSide: const BorderSide(
-                          color: KimchiColors.sandStrong,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(KimchiRadius.lg),
-                        borderSide: const BorderSide(color: KimchiColors.primary),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
+              _OrderBar(
+                priceXof: item.priceXof,
+                available: item.available,
+                qty: _qty,
+                justAdded: _justAdded,
+                onDecrease: () => setState(() => _qty = (_qty - 1).clamp(1, 9)),
+                onIncrease: () => setState(() => _qty = (_qty + 1).clamp(1, 9)),
+                onAdd: () => _add(item),
+              ),
+            ],
+          ),
+          // Popup commande rapide — la fiche est un takeover (rootNavigator)
+          // donc le CartFloater du shell est masque : on l'affiche ici,
+          // juste au-dessus de la barre de commande.
+          if (state.cartCount > 0)
+            const Positioned(
+              left: 16,
+              right: 16,
+              bottom: 88,
+              child: CartFloater(),
             ),
-          ),
-          _OrderBar(
-            priceXof: item.priceXof,
-            available: item.available,
-            qty: _qty,
-            justAdded: _justAdded,
-            onDecrease: () => setState(() => _qty = (_qty - 1).clamp(1, 9)),
-            onIncrease: () => setState(() => _qty = (_qty + 1).clamp(1, 9)),
-            onAdd: () => _add(item),
-          ),
-        ],
-      ),
-      // Popup commande rapide — la fiche est un takeover (rootNavigator)
-      // donc le CartFloater du shell est masque : on l'affiche ici,
-      // juste au-dessus de la barre de commande.
-      if (state.cartCount > 0)
-        const Positioned(
-          left: 16,
-          right: 16,
-          bottom: 88,
-          child: CartFloater(),
-        ),
         ],
       ),
     );
@@ -565,7 +576,9 @@ class _OrderBar extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: justAdded ? KimchiColors.success : KimchiColors.primary,
+                  color: justAdded
+                      ? KimchiColors.success
+                      : KimchiColors.primary,
                   borderRadius: BorderRadius.circular(999),
                   boxShadow: KimchiShadows.card,
                 ),
@@ -575,7 +588,11 @@ class _OrderBar extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (justAdded)
-                        const Icon(LucideIcons.check, size: 16, color: Colors.white),
+                        const Icon(
+                          LucideIcons.check,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                       if (justAdded) const SizedBox(width: 6),
                       Text(
                         justAdded

@@ -46,7 +46,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   void initState() {
     super.initState();
-    _digitControllers = List.generate(_otpLength, (_) => TextEditingController());
+    _digitControllers = List.generate(
+      _otpLength,
+      (_) => TextEditingController(),
+    );
     _digitFocus = List.generate(_otpLength, (_) => FocusNode());
   }
 
@@ -131,12 +134,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   }
 
   double get _progress => switch (_step) {
-        _Step.welcome || _Step.phone => 0.08,
-        _Step.pillars => 0.25,
-        _Step.zone => 0.50,
-        _Step.otp => 0.75,
-        _Step.done => 1.0,
-      };
+    _Step.welcome || _Step.phone => 0.08,
+    _Step.pillars => 0.25,
+    _Step.zone => 0.50,
+    _Step.otp => 0.75,
+    _Step.done => 1.0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -183,40 +186,46 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 ),
                 child: switch (_step) {
                   _Step.welcome => _WelcomeStep(
-                      key: const ValueKey('welcome'),
-                      onGuest: _finish,
-                      onSignup: () => _go(_Step.phone),
-                    ),
+                    key: const ValueKey('welcome'),
+                    onGuest: _finish,
+                    onSignup: () => _go(_Step.phone),
+                  ),
                   _Step.pillars => _ValuesStep(
-                      key: const ValueKey('values'),
-                      onNext: () => _go(_Step.zone)),
+                    key: const ValueKey('values'),
+                    onNext: () => _go(_Step.zone),
+                  ),
                   _Step.zone => _ZoneStep(
-                      key: const ValueKey('zone'),
-                      zoneId: _zoneId,
-                      onPick: _pickZone,
-                      onCta: () => _go(_Step.phone)),
+                    key: const ValueKey('zone'),
+                    zoneId: _zoneId,
+                    onPick: _pickZone,
+                    onCta: () => _go(_Step.phone),
+                  ),
                   _Step.phone => _PhoneStep(
-                      key: const ValueKey('phone'),
-                      emailController: _emailController,
-                      passwordController: _passwordController,
-                      showPassword: _showPassword,
-                      onTogglePassword: () =>
-                          setState(() => _showPassword = !_showPassword),
-                      onBack: _back,
-                      onLogin: _login),
+                    key: const ValueKey('phone'),
+                    emailController: _emailController,
+                    passwordController: _passwordController,
+                    showPassword: _showPassword,
+                    onTogglePassword: () =>
+                        setState(() => _showPassword = !_showPassword),
+                    onBack: _back,
+                    onLogin: _login,
+                  ),
                   _Step.otp => _OtpStep(
-                      key: const ValueKey('otp'),
-                      controllers: _digitControllers,
-                      focusNodes: _digitFocus,
-                      cooldown: _cooldown,
-                      verifying: _verifying,
-                      onCodeComplete: _verifyCode,
-                      onBack: _back,
-                      onResend: _cooldown <= 0 ? _sendCode : null,
-                      onEditPhone: () => _go(_Step.phone),
-                      onSkip: _finish),
+                    key: const ValueKey('otp'),
+                    controllers: _digitControllers,
+                    focusNodes: _digitFocus,
+                    cooldown: _cooldown,
+                    verifying: _verifying,
+                    onCodeComplete: _verifyCode,
+                    onBack: _back,
+                    onResend: _cooldown <= 0 ? _sendCode : null,
+                    onEditPhone: () => _go(_Step.phone),
+                    onSkip: _finish,
+                  ),
                   _Step.done => _DoneStep(
-                      key: const ValueKey('done'), onCta: _finish),
+                    key: const ValueKey('done'),
+                    onCta: _finish,
+                  ),
                 },
               ),
             ),
@@ -245,7 +254,11 @@ class _BackButton extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: KimchiShadows.card,
         ),
-        child: const Icon(LucideIcons.chevronLeft, size: 22, color: KimchiColors.ink),
+        child: const Icon(
+          LucideIcons.chevronLeft,
+          size: 22,
+          color: KimchiColors.ink,
+        ),
       ),
     );
   }
@@ -295,17 +308,18 @@ class _ProgressBar extends StatelessWidget {
 ///   │  [CTA outline]   │
 ///   └──────────────────┘
 class _WelcomeStep extends StatelessWidget {
-  const _WelcomeStep({super.key, required this.onGuest, required this.onSignup});
+  const _WelcomeStep({
+    super.key,
+    required this.onGuest,
+    required this.onSignup,
+  });
 
   final VoidCallback onGuest;
   final VoidCallback onSignup;
 
   @override
   Widget build(BuildContext context) {
-    return OnboardingScreen(
-      onGuest: onGuest,
-      onSignup: onSignup,
-    );
+    return OnboardingScreen(onGuest: onGuest, onSignup: onSignup);
   }
 }
 
@@ -387,7 +401,9 @@ class _ValuesStep extends StatelessWidget {
                         child: Padding(
                           padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.x2l,
+                            ),
                             child: AspectRatio(
                               aspectRatio: 1,
                               child: Image.asset(photo, fit: BoxFit.cover),
@@ -398,7 +414,10 @@ class _ValuesStep extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(t('client.onboarding.values.title'), style: KimchiTheme.h1),
+                Text(
+                  t('client.onboarding.values.title'),
+                  style: KimchiTheme.h1,
+                ),
                 const SizedBox(height: 20),
                 for (final (icon, titleKey, bodyKey) in _pillars)
                   Padding(
@@ -411,9 +430,15 @@ class _ValuesStep extends StatelessWidget {
                           height: 48,
                           decoration: BoxDecoration(
                             color: KimchiColors.sand,
-                            borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.x2l,
+                            ),
                           ),
-                          child: Icon(icon, size: 24, color: KimchiColors.primary),
+                          child: Icon(
+                            icon,
+                            size: 24,
+                            color: KimchiColors.primary,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -422,8 +447,9 @@ class _ValuesStep extends StatelessWidget {
                             children: [
                               Text(
                                 t(titleKey),
-                                style: KimchiTheme.body
-                                    .copyWith(fontWeight: FontWeight.w600),
+                                style: KimchiTheme.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -556,7 +582,11 @@ class _ZoneOption extends StatelessWidget {
                     : Border.all(color: KimchiColors.sandStrong),
               ),
               child: selected
-                  ? const Icon(LucideIcons.check, size: 14, color: KimchiColors.ivory)
+                  ? const Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: KimchiColors.ivory,
+                    )
                   : null,
             ),
           ],
@@ -604,7 +634,9 @@ class _PhoneStep extends StatelessWidget {
                   onTap: onBack,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: KimchiColors.deep,
                       borderRadius: BorderRadius.circular(999),
@@ -613,8 +645,11 @@ class _PhoneStep extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.chevronLeft,
-                            size: 16, color: KimchiColors.ivory),
+                        const Icon(
+                          LucideIcons.chevronLeft,
+                          size: 16,
+                          color: KimchiColors.ivory,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           t('common.back'),
@@ -629,9 +664,7 @@ class _PhoneStep extends StatelessWidget {
                   ),
                 ),
                 // Logo Kimchi centré
-                const Expanded(
-                  child: Center(child: KimchiMark(size: 28)),
-                ),
+                const Expanded(child: Center(child: KimchiMark(size: 28))),
                 // Aide — discret
                 Text(
                   t('common.help'),
@@ -706,8 +739,7 @@ class _PhoneStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 // CTA principal
-                _PrimaryCta(
-                    label: t('account.signIn'), onTap: onLogin),
+                _PrimaryCta(label: t('account.signIn'), onTap: onLogin),
                 const SizedBox(height: 20),
                 // Séparateur « ou »
                 const Row(
@@ -744,8 +776,11 @@ class _PhoneStep extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.chrome,
-                            size: 22, color: KimchiColors.ink),
+                        const Icon(
+                          LucideIcons.chrome,
+                          size: 22,
+                          color: KimchiColors.ink,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           t('common.continueWithGoogle'),
@@ -764,7 +799,9 @@ class _PhoneStep extends StatelessWidget {
                   t('client.onboarding.phone.optional'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 12, color: KimchiColors.inkSoft),
+                    fontSize: 12,
+                    color: KimchiColors.inkSoft,
+                  ),
                 ),
               ],
             ),
@@ -827,7 +864,10 @@ class _KimchiTextField extends StatelessWidget {
         ),
         filled: true,
         fillColor: KimchiColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
           borderSide: const BorderSide(color: KimchiColors.sandStrong),
@@ -849,7 +889,6 @@ class _KimchiTextField extends StatelessWidget {
     );
   }
 }
-
 
 /// Etape otp — six cases, auto-avance, renvoi avec compte a rebours.
 class _OtpStep extends StatelessWidget {
@@ -887,7 +926,8 @@ class _OtpStep extends StatelessWidget {
         focusNodes.last.unfocus();
         onCodeComplete();
       } else {
-        focusNodes[clean.length.clamp(0, controllers.length - 1)].requestFocus();
+        focusNodes[clean.length.clamp(0, controllers.length - 1)]
+            .requestFocus();
       }
       return;
     }
@@ -912,9 +952,7 @@ class _OtpStep extends StatelessWidget {
           Text(t('client.onboarding.otp.title'), style: KimchiTheme.h1),
           const SizedBox(height: 8),
           Text(
-            t('client.onboarding.otp.body', {
-              'phone': '+226 70 00 00 00',
-            }),
+            t('client.onboarding.otp.body', {'phone': '+226 70 00 00 00'}),
             style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
           ),
           const SizedBox(height: 24),
@@ -969,7 +1007,9 @@ class _OtpStep extends StatelessWidget {
                 onTap: onResend ?? () {},
                 child: Text(
                   cooldown > 0
-                      ? t('client.onboarding.otp.resendCooldown', {'s': cooldown})
+                      ? t('client.onboarding.otp.resendCooldown', {
+                          's': cooldown,
+                        })
                       : t('client.onboarding.otp.resend'),
                   style: TextStyle(
                     fontSize: 14,
@@ -1039,7 +1079,10 @@ class _DigitBox extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-            borderSide: const BorderSide(color: KimchiColors.primary, width: 1.8),
+            borderSide: const BorderSide(
+              color: KimchiColors.primary,
+              width: 1.8,
+            ),
           ),
         ),
         onChanged: onChanged,
@@ -1135,22 +1178,33 @@ class _DoneStepState extends State<_DoneStep>
                 boxShadow: KimchiShadows.lift,
               ),
               child: ScaleTransition(
-                scale: TweenSequence<double>([
-                  TweenSequenceItem(
-                    tween: Tween(begin: 0.4, end: 1.1),
-                    weight: 60,
-                  ),
-                  TweenSequenceItem(tween: Tween(begin: 1.1, end: 1.0), weight: 40),
-                ]).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOut)),
-                child: const Icon(LucideIcons.check,
-                    size: 40, color: Colors.white),
+                scale: TweenSequence<double>(
+                  [
+                    TweenSequenceItem(
+                      tween: Tween(begin: 0.4, end: 1.1),
+                      weight: 60,
+                    ),
+                    TweenSequenceItem(
+                      tween: Tween(begin: 1.1, end: 1.0),
+                      weight: 40,
+                    ),
+                  ],
+                ).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOut)),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 40,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        Text(t('client.onboarding.done.title'),
-            style: KimchiTheme.h1, textAlign: TextAlign.center),
+        Text(
+          t('client.onboarding.done.title'),
+          style: KimchiTheme.h1,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 8),
         Text(
           t('client.onboarding.done.body'),
@@ -1160,7 +1214,10 @@ class _DoneStepState extends State<_DoneStep>
         const SizedBox(height: 24),
         const KimchiMark(size: 32),
         const Spacer(),
-        _PrimaryCta(label: t('client.onboarding.done.cta'), onTap: widget.onCta),
+        _PrimaryCta(
+          label: t('client.onboarding.done.cta'),
+          onTap: widget.onCta,
+        ),
         const SizedBox(height: 8),
       ],
     );

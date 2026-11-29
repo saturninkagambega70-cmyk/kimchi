@@ -25,8 +25,9 @@ String? normalizePhone(String raw) {
 
 /// Masque E.164 : `+226 70••••56`.
 String maskPhone(String e164) {
-  final national =
-      e164.startsWith(bfPrefix) ? e164.substring(bfPrefix.length) : e164;
+  final national = e164.startsWith(bfPrefix)
+      ? e164.substring(bfPrefix.length)
+      : e164;
   final m = _grouped.firstMatch(national);
   if (m == null) return e164;
   return '$bfPrefix ${m[1]}••••${m[4]}';

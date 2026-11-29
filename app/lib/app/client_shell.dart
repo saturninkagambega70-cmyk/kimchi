@@ -77,8 +77,7 @@ class _ClientShellState extends State<ClientShell> {
                 tab: tab,
                 cartCount: state.cartCount,
                 zoneId: state.zoneId,
-                showFloater:
-                    state.cartCount > 0 && tab != AppState.tabOrders,
+                showFloater: state.cartCount > 0 && tab != AppState.tabOrders,
                 navKeys: _navKeys,
                 onSelect: state.goToTab,
               )
@@ -86,8 +85,7 @@ class _ClientShellState extends State<ClientShell> {
                 tab: tab,
                 cartCount: state.cartCount,
                 zoneId: state.zoneId,
-                showFloater:
-                    state.cartCount > 0 && tab != AppState.tabOrders,
+                showFloater: state.cartCount > 0 && tab != AppState.tabOrders,
                 navKeys: _navKeys,
                 onSelect: state.goToTab,
               ),
@@ -119,9 +117,7 @@ class _CompactShell extends StatelessWidget {
       backgroundColor: KimchiColors.backgroundWarm,
       child: Scaffold(
         backgroundColor: KimchiColors.backgroundWarm,
-        appBar: tab == AppState.tabHome
-            ? HomeHeader(zoneId: zoneId)
-            : null,
+        appBar: tab == AppState.tabHome ? HomeHeader(zoneId: zoneId) : null,
         body: Stack(
           children: [
             IndexedStack(
@@ -286,7 +282,9 @@ class _SideRail extends StatelessWidget {
     return Material(
       color: KimchiColors.deep,
       child: SizedBox(
-        width: extended ? KimchiLayout.railExtendedWidth : KimchiLayout.railWidth,
+        width: extended
+            ? KimchiLayout.railExtendedWidth
+            : KimchiLayout.railWidth,
         child: Column(
           children: [
             const SizedBox(height: 20),
@@ -456,7 +454,10 @@ class MaxWidth430 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KimchiContentFrame(backgroundColor: KimchiColors.backgroundWarm, child: child);
+    return KimchiContentFrame(
+      backgroundColor: KimchiColors.backgroundWarm,
+      child: child,
+    );
   }
 }
 
@@ -499,10 +500,10 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
     );
     if (result != null && context.mounted) {
       context.read<AppState>().confirmDeliveryLocation(
-            lat: result.$1.lat,
-            lng: result.$1.lng,
-            landmark: result.$2,
-          );
+        lat: result.$1.lat,
+        lng: result.$1.lng,
+        landmark: result.$2,
+      );
     }
   }
 
@@ -517,10 +518,7 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(KimchiRadius.x2l),
         ),
-        border: Border.all(
-          color: KimchiColors.sandStrong,
-          width: 1.2,
-        ),
+        border: Border.all(color: KimchiColors.sandStrong, width: 1.2),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF24121F).withValues(alpha: 0.08),
@@ -566,7 +564,9 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF24121F).withValues(alpha: 0.05),
+                              color: const Color(
+                                0xFF24121F,
+                              ).withValues(alpha: 0.05),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),

@@ -18,11 +18,7 @@ class OnboardingStep {
 }
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({
-    super.key,
-    this.onGuest,
-    this.onSignup,
-  });
+  const OnboardingScreen({super.key, this.onGuest, this.onSignup});
 
   final VoidCallback? onGuest;
   final VoidCallback? onSignup;
@@ -40,22 +36,28 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<OnboardingStep> _steps = const [
     OnboardingStep(
       title: "La bonne cuisine de Ouaga, livrée chez vous.",
-      description: "Commandez auprès des restaurants de votre quartier et payez facilement via Orange Money ou Moov Money.",
-      imagePath: 'assets/images/mascot_cooking.png', // Chef cuisinier qui prépare la marmite
+      description:
+          "Commandez auprès des restaurants de votre quartier et payez facilement via Orange Money ou Moov Money.",
+      imagePath:
+          'assets/images/mascot_cooking.png', // Chef cuisinier qui prépare la marmite
       backgroundColor: Color(0xFFD94F3D), // Rouge Terrakotta
       accentColor: Color(0xFFD94F3D),
     ),
     OnboardingStep(
       title: "Vos plats préférés à portée de main.",
-      description: "Riz gras, grillades, pâtisseries... Découvrez une sélection variée pour satisfaire toutes vos envies.",
-      imagePath: 'assets/images/mascot_holding_bag.png', // Mascotte présentant le sac de repas
+      description:
+          "Riz gras, grillades, pâtisseries... Découvrez une sélection variée pour satisfaire toutes vos envies.",
+      imagePath:
+          'assets/images/mascot_holding_bag.png', // Mascotte présentant le sac de repas
       backgroundColor: Color(0xFFE8A238), // Jaune Miel
       accentColor: Color(0xFFE8A238),
     ),
     OnboardingStep(
       title: "Livraison rapide & sans tracas.",
-      description: "Suivez votre commande étape par étape et faites-vous livrer en toute sécurité à domicile ou au bureau.",
-      imagePath: 'assets/images/mascot_delivering.png', // Mascotte en pleine course de livraison
+      description:
+          "Suivez votre commande étape par étape et faites-vous livrer en toute sécurité à domicile ou au bureau.",
+      imagePath:
+          'assets/images/mascot_delivering.png', // Mascotte en pleine course de livraison
       backgroundColor: Color(0xFF439274), // Vert Sauge
       accentColor: Color(0xFF439274),
     ),
@@ -108,12 +110,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
               // --- HEADER DISCRET ---
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 12.0),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20.0,
+                  vertical: 12.0,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF1E1018),
                         borderRadius: BorderRadius.circular(20),
@@ -121,7 +129,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.restaurant_menu, color: Colors.white, size: 16),
+                          Icon(
+                            Icons.restaurant_menu,
+                            color: Colors.white,
+                            size: 16,
+                          ),
                           SizedBox(width: 6),
                           Text(
                             'Kimchi',
@@ -163,7 +175,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   itemBuilder: (context, index) {
                     return Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24.0,
+                          vertical: 8.0,
+                        ),
                         child: Image.asset(
                           _steps[index].imagePath,
                           fit: BoxFit.contain,
@@ -289,7 +304,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         child: OutlinedButton(
                           onPressed: widget.onSignup,
                           style: OutlinedButton.styleFrom(
-                            side: const BorderSide(color: Color(0xFFE5DED8), width: 1.5),
+                            side: const BorderSide(
+                              color: Color(0xFFE5DED8),
+                              width: 1.5,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(26),
                             ),

@@ -93,7 +93,8 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
     }
   }
 
-  ZonePoint get _pin => ZonePoint(lat: _center.latitude, lng: _center.longitude);
+  ZonePoint get _pin =>
+      ZonePoint(lat: _center.latitude, lng: _center.longitude);
 
   /// Confirme : sauvegarde le repère (si renseigné et nouveau) puis pop.
   Future<void> _confirm() async {
@@ -101,22 +102,23 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
     final state = context.read<AppState>();
     final mark = _landmarkController.text.trim();
     if (mark.isNotEmpty) {
-      await state.saveAddress(SavedAddress(
-        zoneId: state.zoneId,
-        landmark: mark,
-        lat: _center.latitude,
-        lng: _center.longitude,
-      ));
+      await state.saveAddress(
+        SavedAddress(
+          zoneId: state.zoneId,
+          landmark: mark,
+          lat: _center.latitude,
+          lng: _center.longitude,
+        ),
+      );
     }
     if (mounted) Navigator.of(context).pop((_pin, mark));
   }
 
   /// Sélection d'un repère enregistré : pop immédiat avec ses valeurs.
   void _selectSaved(SavedAddress address) {
-    Navigator.of(context).pop((
-      ZonePoint(lat: address.lat, lng: address.lng),
-      address.landmark,
-    ));
+    Navigator.of(
+      context,
+    ).pop((ZonePoint(lat: address.lat, lng: address.lng), address.landmark));
   }
 
   Future<void> _editSaved(int index, String current) async {
@@ -399,7 +401,9 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      t('client.address.burkina_delivery_points', {'zone': zoneName}),
+                      t('client.address.burkina_delivery_points', {
+                        'zone': zoneName,
+                      }),
                       style: const TextStyle(
                         fontSize: 13,
                         color: KimchiColors.inkSoft,

@@ -91,7 +91,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: TextField(
                     controller: _controller,
                     onChanged: (v) => setState(() => _query = v),
-                    style: const TextStyle(fontSize: 14, color: KimchiColors.ink),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: KimchiColors.ink,
+                    ),
                     decoration: InputDecoration(
                       hintText: t('client.search.label'),
                       hintStyle: const TextStyle(
@@ -127,7 +130,9 @@ class _SearchScreenState extends State<SearchScreen> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(999),
-                        borderSide: const BorderSide(color: KimchiColors.primary),
+                        borderSide: const BorderSide(
+                          color: KimchiColors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -195,7 +200,10 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ] else ...[
               if (matchedRestaurants.isNotEmpty) ...[
-                Text(t('client.search.groupRestaurants'), style: KimchiTheme.h2),
+                Text(
+                  t('client.search.groupRestaurants'),
+                  style: KimchiTheme.h2,
+                ),
                 const SizedBox(height: 12),
                 for (final (i, restaurant) in matchedRestaurants.indexed)
                   Stagger(
@@ -252,7 +260,9 @@ class _OpenFilterButton extends StatelessWidget {
           boxShadow: KimchiShadows.card,
         ),
         child: Icon(
-          active ? LucideIcons.slidersHorizontal : LucideIcons.slidersHorizontal,
+          active
+              ? LucideIcons.slidersHorizontal
+              : LucideIcons.slidersHorizontal,
           size: 20,
           color: active ? KimchiColors.ivory : KimchiColors.ink,
         ),

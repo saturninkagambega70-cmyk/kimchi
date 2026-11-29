@@ -106,7 +106,8 @@ class HomeScreen extends StatelessWidget {
               index: 0,
               child: KimchiPromoBanner(
                 restaurantCount: cards.length,
-                onTap: () => context.read<AppState>().goToTab(AppState.tabSearch),
+                onTap: () =>
+                    context.read<AppState>().goToTab(AppState.tabSearch),
               ),
             ),
             const SizedBox(height: 20),
@@ -220,9 +221,7 @@ class HomeScreen extends StatelessWidget {
                           dishId: dish.id,
                           onQuickAdd: item == null
                               ? null
-                              : () => context
-                                  .read<AppState>()
-                                  .addLine(item),
+                              : () => context.read<AppState>().addLine(item),
                         );
                       },
                     ),
@@ -338,8 +337,7 @@ class _DiscoveryRail extends StatelessWidget {
                   priceLabel: formatXof(item.priceXof),
                   onTap: () => openItemPage(context, item.id),
                   dishId: item.id,
-                  onQuickAdd: () =>
-                      context.read<AppState>().addLine(item),
+                  onQuickAdd: () => context.read<AppState>().addLine(item),
                 );
               },
             ),
@@ -420,7 +418,11 @@ class _SeeAllLink extends StatelessWidget {
               color: KimchiColors.primary,
             ),
           ),
-          const Icon(LucideIcons.chevronRight, size: 14, color: KimchiColors.primary),
+          const Icon(
+            LucideIcons.chevronRight,
+            size: 14,
+            color: KimchiColors.primary,
+          ),
         ],
       ),
     );

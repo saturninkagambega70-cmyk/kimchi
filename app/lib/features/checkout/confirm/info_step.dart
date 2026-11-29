@@ -54,7 +54,7 @@ class InfoStep extends StatelessWidget {
   final ValueChanged<String> onInstructionsChanged;
   final ValueChanged<String> onPromoChanged;
   final void Function(String restaurantId, FulfillmentMode mode)
-      onFulfillmentSelected;
+  onFulfillmentSelected;
   final VoidCallback onToggleInstructions;
   final VoidCallback onTogglePromo;
   final VoidCallback onRetryDecision;
@@ -63,8 +63,9 @@ class InfoStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
     final ids = state.cartRestaurantIds;
-    final anyDelivery =
-        ids.any((id) => state.fulfillmentOf(id) == FulfillmentMode.delivery);
+    final anyDelivery = ids.any(
+      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,9 +137,7 @@ class InfoStep extends StatelessWidget {
         const SizedBox(height: 20),
         ConfirmPriceSummary(
           subtotalXof: state.grandTotalXof,
-          feesByRestaurant: {
-            for (final id in ids) id: state.feeFor(id),
-          },
+          feesByRestaurant: {for (final id in ids) id: state.feeFor(id)},
         ),
       ],
     );
@@ -157,7 +156,7 @@ class _GroupBlock extends StatelessWidget {
   final String restaurantId;
   final DeliveryDecision? decision;
   final void Function(String restaurantId, FulfillmentMode mode)
-      onFulfillmentSelected;
+  onFulfillmentSelected;
   final VoidCallback onRetryDecision;
 
   @override
@@ -179,9 +178,7 @@ class _GroupBlock extends StatelessWidget {
         const SizedBox(height: 12),
         _StatusBanner(restaurant: restaurant),
         const SizedBox(height: 12),
-        ConfirmSectionTitle(
-          t('client.confirm.fulfillmentTitle'),
-        ),
+        ConfirmSectionTitle(t('client.confirm.fulfillmentTitle')),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -190,10 +187,8 @@ class _GroupBlock extends StatelessWidget {
               title: t('client.confirm.deliveryTitle'),
               subtitle: t('client.confirm.deliverySubtitle'),
               selected: isDelivery,
-              onTap: () => onFulfillmentSelected(
-                restaurantId,
-                FulfillmentMode.delivery,
-              ),
+              onTap: () =>
+                  onFulfillmentSelected(restaurantId, FulfillmentMode.delivery),
             ),
             const SizedBox(width: 12),
             FulfillmentChoiceCard(
@@ -201,20 +196,15 @@ class _GroupBlock extends StatelessWidget {
               title: t('client.confirm.pickupTitle'),
               subtitle: t('client.confirm.pickupSubtitle'),
               selected: !isDelivery,
-              onTap: () => onFulfillmentSelected(
-                restaurantId,
-                FulfillmentMode.pickup,
-              ),
+              onTap: () =>
+                  onFulfillmentSelected(restaurantId, FulfillmentMode.pickup),
             ),
           ],
         ),
         if (isDelivery) ...[
           const SizedBox(height: 12),
           if (fee != null)
-            ConfirmPriceRow(
-              label: t('client.cart.fee'),
-              value: formatXof(fee),
-            ),
+            ConfirmPriceRow(label: t('client.cart.fee'), value: formatXof(fee)),
           if (decision != null && decision is! DeliveryDeliverable) ...[
             const SizedBox(height: 12),
             DeliveryAlertBanner(result: decision, onRetry: onRetryDecision),
@@ -369,9 +359,7 @@ class _StatusBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              t('client.confirm.statusReady', {
-                'min': restaurant.prepTimeMin,
-              }),
+              t('client.confirm.statusReady', {'min': restaurant.prepTimeMin}),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

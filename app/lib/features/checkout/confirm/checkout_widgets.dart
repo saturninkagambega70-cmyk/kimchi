@@ -135,7 +135,10 @@ class FulfillmentChoiceCard extends StatelessWidget {
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: KimchiColors.inkSoft),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: KimchiColors.inkSoft,
+                ),
               ),
             ],
           ),
@@ -292,11 +295,11 @@ class DeliveryAlertBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (warn, message) = switch (result) {
       DeliveryBlocked(:final reason) => (
-          true,
-          reason == 'out-of-zone'
-              ? t('client.location.outOfZone')
-              : t('client.location.tooFar'),
-        ),
+        true,
+        reason == 'out-of-zone'
+            ? t('client.location.outOfZone')
+            : t('client.location.tooFar'),
+      ),
       DeliveryPickupOnly() => (false, t('client.location.pickupOnly')),
       DeliveryDeliverable() => (false, ''),
     };
@@ -403,9 +406,7 @@ class ExpandableField extends StatelessWidget {
                     ),
                   ),
                   Icon(
-                    expanded
-                        ? LucideIcons.chevronUp
-                        : LucideIcons.chevronDown,
+                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                     size: 18,
                     color: KimchiColors.primary,
                   ),

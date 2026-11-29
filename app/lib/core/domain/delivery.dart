@@ -20,7 +20,8 @@ double haversineKm(ZonePoint a, ZonePoint b) {
   final dLng = toRad(b.lng - a.lng);
   final lat1 = toRad(a.lat);
   final lat2 = toRad(b.lat);
-  final h = math.sin(dLat / 2) * math.sin(dLat / 2) +
+  final h =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(lat1) * math.cos(lat2) * math.sin(dLng / 2) * math.sin(dLng / 2);
   return 2 * _earthRadiusKm * math.asin(math.sqrt(h));
 }

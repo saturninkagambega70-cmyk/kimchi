@@ -108,7 +108,9 @@ class RestaurantCardView extends StatelessWidget {
                               restaurant.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: KimchiTheme.cardTitle.copyWith(fontSize: 15),
+                              style: KimchiTheme.cardTitle.copyWith(
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -235,10 +237,7 @@ class OpenChip extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Text(

@@ -226,10 +226,7 @@ class AccountScreen extends StatelessWidget {
               for (final landmark in landmarks)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: _SimpleRow(
-                    title: landmark,
-                    icon: LucideIcons.mapPin,
-                  ),
+                  child: _SimpleRow(title: landmark, icon: LucideIcons.mapPin),
                 ),
             const SizedBox(height: 24),
             // Préférences (paiement, langue) — carte groupée secondaire SANS
@@ -392,9 +389,7 @@ class AccountScreen extends StatelessWidget {
 void _openOnboarding(BuildContext context) {
   Navigator.of(context, rootNavigator: true).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) => const MaxWidth430(
-        child: OnboardingFlow(),
-      ),
+      builder: (_) => const MaxWidth430(child: OnboardingFlow()),
     ),
   );
 }
@@ -626,7 +621,9 @@ class _ProfileCardState extends State<_ProfileCard> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(KimchiRadius.lg),
-                        borderSide: const BorderSide(color: KimchiColors.accent),
+                        borderSide: const BorderSide(
+                          color: KimchiColors.accent,
+                        ),
                       ),
                     ),
                   ),

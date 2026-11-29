@@ -57,8 +57,9 @@ void main() {
     return state;
   }
 
-  testWidgets('carte intégrée : localisation + avis, téléphone masqué',
-      (tester) async {
+  testWidgets('carte intégrée : localisation + avis, téléphone masqué', (
+    tester,
+  ) async {
     final state = await pumpResto(tester);
     expect(find.text(t('client.detail.locationSection')), findsOneWidget);
     expect(find.text(t('client.detail.reviewsSection')), findsOneWidget);

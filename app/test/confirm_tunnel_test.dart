@@ -103,8 +103,9 @@ void main() {
     await _drain(tester, state);
   });
 
-  testWidgets('2 groupes : fees par resto, CTA bloqué si min manque',
-      (tester) async {
+  testWidgets('2 groupes : fees par resto, CTA bloqué si min manque', (
+    tester,
+  ) async {
     final state = await _pumpTunnel(tester, twoGroups: true);
 
     // Deux blocs fulfillment (un par groupe).

@@ -9,7 +9,8 @@
 /// Ne jamais hardcoder cette URL dans un widget : passer par [TileConfig].
 abstract final class TileConfig {
   /// Template d'URL des tuiles `{z}/{x}/{y}` — TEST UNIQUEMENT, cf. TODO.
-  static const tileUrlTemplate = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  static const tileUrlTemplate =
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   /// Nom du package applicatif envoye en User-Agent (exige par la policy OSM).
   static const userAgentPackageName = 'kimchi_client';

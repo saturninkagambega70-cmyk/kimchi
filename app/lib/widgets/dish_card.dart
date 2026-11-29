@@ -198,10 +198,7 @@ class _RatingBadge extends StatelessWidget {
         color: KimchiColors.sand,
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Text(
-        rating,
-        style: KimchiTheme.badge,
-      ),
+      child: Text(rating, style: KimchiTheme.badge),
     );
   }
 }

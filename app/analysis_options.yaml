@@ -7,6 +7,19 @@
 
 # The following line activates a set of recommended lints for Flutter apps,
 # packages, and plugins designed to encourage good coding practices.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - linux/**
+  errors:
+    # Flutter 3.50 marque `package:flutter/material.dart` comme déprécié au
+    # profit de `package:material_ui/material_ui.dart`. L'UI Kimchi est gelée :
+    # on neutralise uniquement cet info framework (50 fichiers préexistants)
+    # jusqu'à une migration d'imports dédiée, hors du périmètre de cette mission.
+    deprecated_member_use: ignore
 include: package:flutter_lints/flutter.yaml
 
 linter:

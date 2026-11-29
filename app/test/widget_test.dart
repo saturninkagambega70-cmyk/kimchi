@@ -71,8 +71,10 @@ void main() {
       addressHint: 'portail rouge',
     );
     expect(created, hasLength(2));
-    expect(created.map((o) => o.restaurantId),
-        ['rest_chez_awa', 'rest_le_baobab']);
+    expect(created.map((o) => o.restaurantId), [
+      'rest_chez_awa',
+      'rest_le_baobab',
+    ]);
     expect(created.every((o) => o.status == OrderStatus.placed), isTrue);
     expect(created.first.addressHint, 'portail rouge');
     expect(created.first.totalXof, 2500 + 1000);

@@ -53,7 +53,11 @@ class OrderDetailScreen extends StatelessWidget {
         leading: Padding(
           padding: const EdgeInsets.only(left: 12),
           child: IconButton(
-            icon: const Icon(LucideIcons.arrowLeft, size: 20, color: KimchiColors.inkSoft),
+            icon: const Icon(
+              LucideIcons.arrowLeft,
+              size: 20,
+              color: KimchiColors.inkSoft,
+            ),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
         ),
@@ -101,7 +105,9 @@ class OrderDetailScreen extends StatelessWidget {
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 6),
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
                       color: KimchiColors.ivory.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(999),
@@ -162,13 +168,16 @@ class OrderDetailScreen extends StatelessWidget {
                                   TextSpan(
                                     text: '${line.name} ',
                                     style: const TextStyle(
-                                        fontSize: 14, color: KimchiColors.ink),
+                                      fontSize: 14,
+                                      color: KimchiColors.ink,
+                                    ),
                                     children: [
                                       TextSpan(
                                         text: '× ${line.quantity}',
                                         style: const TextStyle(
-                                            fontSize: 13,
-                                            color: KimchiColors.inkSoft),
+                                          fontSize: 13,
+                                          color: KimchiColors.inkSoft,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -201,11 +210,13 @@ class OrderDetailScreen extends StatelessWidget {
                     ),
                   const Divider(height: 20, color: KimchiColors.sandStrong),
                   _MoneyRow(
-                      label: t('client.orders.food'),
-                      value: formatXof(order.subtotalXof)),
+                    label: t('client.orders.food'),
+                    value: formatXof(order.subtotalXof),
+                  ),
                   _MoneyRow(
-                      label: t('client.orders.fee'),
-                      value: formatXof(order.deliveryFeeXof)),
+                    label: t('client.orders.fee'),
+                    value: formatXof(order.deliveryFeeXof),
+                  ),
                   _MoneyRow(
                     label: t('client.cart.total'),
                     value: formatXof(order.totalXof),
@@ -215,8 +226,11 @@ class OrderDetailScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Icon(LucideIcons.mapPin,
-                            size: 14, color: KimchiColors.success),
+                        const Icon(
+                          LucideIcons.mapPin,
+                          size: 14,
+                          color: KimchiColors.success,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -231,10 +245,7 @@ class OrderDetailScreen extends StatelessWidget {
               ),
             ),
 
-            if (rateable) ...[
-              const SizedBox(height: 20),
-              _RatingCard(),
-            ],
+            if (rateable) ...[const SizedBox(height: 20), _RatingCard()],
           ],
         ),
       ),
@@ -320,15 +331,15 @@ class _RatingCardState extends State<_RatingCard> {
                     color: KimchiColors.accent,
                     size: 30,
                   ),
-                  onPressed: _sent
-                      ? null
-                      : () => setState(() => _stars = i),
+                  onPressed: _sent ? null : () => setState(() => _stars = i),
                 ),
             ],
           ),
           const SizedBox(height: 8),
           Text(
-            _sent ? t('client.orders.rate.thanks') : t('client.orders.rate.choose'),
+            _sent
+                ? t('client.orders.rate.thanks')
+                : t('client.orders.rate.choose'),
             style: KimchiTheme.caption,
           ),
           const SizedBox(height: 12),

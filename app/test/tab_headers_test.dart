@@ -14,8 +14,9 @@ void main() {
     await I18n.load();
   });
 
-  testWidgets('header global seulement sur Accueil, titres par onglet',
-      (tester) async {
+  testWidgets('header global seulement sur Accueil, titres par onglet', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -58,15 +59,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       while (tester.takeException() != null) {}
-      expect(find.text(t('common.appName')), findsNothing,
-          reason: 'tab $tab');
+      expect(find.text(t('common.appName')), findsNothing, reason: 'tab $tab');
     }
     state.goToTab(AppState.tabFavorites);
     await tester.pump();
     final titles = tester.widgetList<Text>(find.text(t('account.favorites')));
     expect(
-      titles.any((w) =>
-          w.style?.fontSize == 28 && w.style?.fontWeight == FontWeight.bold),
+      titles.any(
+        (w) =>
+            w.style?.fontSize == 28 && w.style?.fontWeight == FontWeight.bold,
+      ),
       isTrue,
       reason: 'grand titre Favoris 28/bold',
     );

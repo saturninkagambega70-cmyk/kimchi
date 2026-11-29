@@ -311,10 +311,13 @@ class _PayCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final feesKnown = state.deliveryPin != null &&
-        state.cartRestaurantIds
-            .every((id) => state.deliveryFees.containsKey(id));
-    final total = state.grandTotalXof + state.checkoutSummary.totalDeliveryFeeXof;
+    final feesKnown =
+        state.deliveryPin != null &&
+        state.cartRestaurantIds.every(
+          (id) => state.deliveryFees.containsKey(id),
+        );
+    final total =
+        state.grandTotalXof + state.checkoutSummary.totalDeliveryFeeXof;
     final label = feesKnown
         ? t('client.orders.payOrder', {'total': formatXof(total)})
         : 'Commander · ${formatXof(state.grandTotalXof)}';
@@ -463,4 +466,3 @@ class _RecapGroup extends StatelessWidget {
     );
   }
 }
-

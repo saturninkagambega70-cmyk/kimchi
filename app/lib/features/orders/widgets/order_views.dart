@@ -22,8 +22,8 @@ class OrderStatusBadge extends StatelessWidget {
     final color = done
         ? KimchiColors.success
         : active
-            ? KimchiColors.primary
-            : KimchiColors.inkSoft;
+        ? KimchiColors.primary
+        : KimchiColors.inkSoft;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -58,30 +58,30 @@ class CheckpointTimeline extends StatelessWidget {
   final OrderModel order;
 
   List<_TimelineEntry> get _entries => [
-        _TimelineEntry(
-          label: t('order.timeline.accepted'),
-          at: order[OrderStatus.accepted],
-        ),
-        _TimelineEntry(
-          label: t('order.timeline.preparing'),
-          at: order[OrderStatus.preparing],
-        ),
-        _TimelineEntry(
-          label: t('order.timeline.ready'),
-          at: order[OrderStatus.ready],
-        ),
-        if (order.paymentMode != PaymentMode.pickup)
-          _TimelineEntry(
-            label: t('order.timeline.en_route'),
-            at: order[OrderStatus.onTheWay],
-          ),
-        _TimelineEntry(
-          label: order.paymentMode == PaymentMode.pickup
-              ? t('order.timeline.collected')
-              : t('order.timeline.delivered'),
-          at: order[OrderStatus.delivered],
-        ),
-      ];
+    _TimelineEntry(
+      label: t('order.timeline.accepted'),
+      at: order[OrderStatus.accepted],
+    ),
+    _TimelineEntry(
+      label: t('order.timeline.preparing'),
+      at: order[OrderStatus.preparing],
+    ),
+    _TimelineEntry(
+      label: t('order.timeline.ready'),
+      at: order[OrderStatus.ready],
+    ),
+    if (order.paymentMode != PaymentMode.pickup)
+      _TimelineEntry(
+        label: t('order.timeline.en_route'),
+        at: order[OrderStatus.onTheWay],
+      ),
+    _TimelineEntry(
+      label: order.paymentMode == PaymentMode.pickup
+          ? t('order.timeline.collected')
+          : t('order.timeline.delivered'),
+      at: order[OrderStatus.delivered],
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +97,10 @@ class CheckpointTimeline extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(t('order.timeline.title'), style: KimchiTheme.h2.copyWith(fontSize: 18)),
+          Text(
+            t('order.timeline.title'),
+            style: KimchiTheme.h2.copyWith(fontSize: 18),
+          ),
           const SizedBox(height: 4),
           Text(t('order.timeline.note'), style: KimchiTheme.caption),
           const SizedBox(height: 16),
@@ -137,7 +140,9 @@ class CheckpointTimeline extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: i == entries.length - 1 ? 0 : 16),
+                      padding: EdgeInsets.only(
+                        bottom: i == entries.length - 1 ? 0 : 16,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -159,7 +164,10 @@ class CheckpointTimeline extends StatelessWidget {
                               style: KimchiTheme.caption,
                             )
                           else
-                            Text(t('order.timeline.pending'), style: KimchiTheme.caption),
+                            Text(
+                              t('order.timeline.pending'),
+                              style: KimchiTheme.caption,
+                            ),
                         ],
                       ),
                     ),
@@ -203,7 +211,11 @@ class SecuredMoney extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(LucideIcons.shieldCheck, size: 16, color: KimchiColors.success),
+          const Icon(
+            LucideIcons.shieldCheck,
+            size: 16,
+            color: KimchiColors.success,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -224,7 +236,9 @@ class SecuredMoney extends StatelessWidget {
                   awaitingCourier
                       ? t('order.secured.awaitingCourierHint')
                       : t('order.secured.heldHint'),
-                  style: KimchiTheme.caption.copyWith(color: KimchiColors.success),
+                  style: KimchiTheme.caption.copyWith(
+                    color: KimchiColors.success,
+                  ),
                 ),
               ],
             ),

@@ -24,7 +24,5 @@ Future<T?> pushTakeover<T>(BuildContext context, Widget page) {
 /// Pages qui restent dans le shell (restaurant, categorie, panier, detail
 /// commande) — le header zone et le dock restent visibles.
 void pushInShell(BuildContext context, Widget page) {
-  Navigator.of(context).push(
-    MaterialPageRoute<void>(builder: (_) => page),
-  );
+  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 }
