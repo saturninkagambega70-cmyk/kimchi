@@ -42,7 +42,7 @@ final class OrdersPageRequested extends OrdersEvent {
   List<Object?> get props => [page];
 }
 
-enum OrdersStatus { initial, loading, content, failure }
+enum OrdersStatus { initial, loading, content, failure, signInRequired }
 
 final class OrdersState extends Equatable {
   const OrdersState({
@@ -74,6 +74,8 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   OrdersBloc({
     required this.repository,
     this.pollInterval = const Duration(seconds: 12),
+    this.isAuthenticated,
+    this.onSessionExpired,
   }) : super(const OrdersState()) {
     on<OrdersStarted>(_onStarted);
     on<OrdersRefreshed>(_onRefreshed);
@@ -83,6 +85,16 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
 
   final OrdersRepository repository;
   final Duration pollInterval;
+
+  /// Gate optionnel injecté par le composition root : un invité ne lance
+  /// jamais de `GET /orders` voué à un 401. Les tests qui construisent le bloc
+  /// sans ce predicate gardent le comportement historique.
+  final bool Function()? isAuthenticated;
+
+  /// Un 401 signifie que le refresh a échoué et que les tokens ont été effacés
+  /// par l'intercepteur. On prévient AuthBloc pour que le CTA « Se connecter »
+  /// ne soit pas renvoyé vers /orders par le guard du routeur.
+  final void Function()? onSessionExpired;
   Timer? _pollTimer;
   int _page = 1;
   int _limit = 20;
@@ -94,7 +106,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     _page = event.page;
     _limit = event.limit;
     await _load(emit, showLoading: true);
-    _startPolling();
+    if (state.status != OrdersStatus.signInRequired) _startPolling();
   }
 
   Future<void> _onRefreshed(
@@ -122,6 +134,20 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     Emitter<OrdersState> emit, {
     required bool showLoading,
   }) async {
+    // Invité connu : aucun appel réseau, aucun loading, aucun retry infini.
+    if (isAuthenticated != null && !isAuthenticated!()) {
+      _pollTimer?.cancel();
+      emit(
+        OrdersState(
+          status: OrdersStatus.signInRequired,
+          orders: state.orders,
+          page: _page,
+          limit: _limit,
+          total: state.total,
+        ),
+      );
+      return;
+    }
     if (showLoading) {
       emit(
         OrdersState(
@@ -145,18 +171,29 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
           total: page.total,
         ),
       ),
-      failure: (failure) => emit(
-        OrdersState(
-          status: state.orders.isEmpty
-              ? OrdersStatus.failure
-              : OrdersStatus.content,
-          orders: state.orders,
-          page: _page,
-          limit: _limit,
-          total: state.total,
-          failure: failure,
-        ),
-      ),
+      failure: (failure) {
+        // 401 : session invalide. On cesse le polling et on propose la
+        // connexion au lieu d'un faux « service indisponible » + retry.
+        final needsSignIn = failure is AuthFailure;
+        if (needsSignIn) {
+          _pollTimer?.cancel();
+          onSessionExpired?.call();
+        }
+        emit(
+          OrdersState(
+            status: needsSignIn
+                ? OrdersStatus.signInRequired
+                : (state.orders.isEmpty
+                      ? OrdersStatus.failure
+                      : OrdersStatus.content),
+            orders: state.orders,
+            page: _page,
+            limit: _limit,
+            total: state.total,
+            failure: failure,
+          ),
+        );
+      },
     );
   }
 

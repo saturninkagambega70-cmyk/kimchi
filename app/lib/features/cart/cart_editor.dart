@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 
+import '../../app/detail_pages.dart';
 import '../../app/navigation.dart';
 import '../../app/shell_cubit.dart';
 import '../../core/data/catalog.dart';
@@ -10,6 +11,9 @@ import '../../core/i18n/i18n.dart';
 // `CartLine` ici est l'entité du feature (voir `cart.dart`) — on masque le
 // modèle historique pour éviter toute ambiguïté pendant la migration.
 import '../../core/models/models.dart' hide CartLine;
+import '../catalog/domain/entities/catalog_entities.dart';
+import '../catalog/presentation/bloc/catalog_bloc.dart';
+import '../catalog/presentation/catalog_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
@@ -18,7 +22,6 @@ import 'cart.dart';
 import '../checkout/checkout_flow.dart';
 import '../checkout/presentation/bloc/delivery_cubit.dart' show DeliveryCubit;
 import '../checkout/confirm/confirm_tunnel.dart';
-import '../restaurant/restaurant_screen.dart';
 
 /// Un plat du catalogue peut être devenu indisponible depuis l'ajout : on
 /// n'affiche jamais un CTA de paiement pour une ligne non servable.
@@ -33,6 +36,14 @@ Future<void> continueFromCart(BuildContext context) async {
   final cart = context.read<CartCubit>().state;
   if (cart.isEmpty) return;
   if (_hasUnavailable(cart.lines)) return;
+  // Le gate doit connaître les ObjectId du catalogue actif avant de décider
+  // s'il faut ouvrir le tunnel ou aller directement au paiement.
+  final catalog = context.read<CatalogBloc?>();
+  if (catalog != null) {
+    context.read<DeliveryCubit>().setActiveRestaurants(
+      restaurantsToUi(catalog.state.restaurants, zones: catalog.state.zones),
+    );
+  }
   if (context.read<DeliveryCubit>().deliveryGateSatisfied(cart.lines)) {
     await pushTakeover(context, const CheckoutFlow());
     return;
@@ -55,6 +66,11 @@ class CartLinesEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartCubit>().state;
+    // `T?` rend la dépendance optionnelle : un test isolé peut monter cet
+    // éditeur sans CatalogBloc, le catalogue legacy reste utilisable.
+    final apiRestaurants =
+        context.watch<CatalogBloc?>()?.state.restaurants ??
+        const <Restaurant>[];
     final ids = cart.restaurantIds;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,7 +79,11 @@ class CartLinesEditor extends StatelessWidget {
         const SizedBox(height: 8),
         for (final (gi, id) in ids.indexed) ...[
           if (gi > 0) const SizedBox(height: 20),
-          _GroupBlock(restaurantId: id, staggerBase: gi * 10),
+          _GroupBlock(
+            restaurantId: id,
+            apiRestaurants: apiRestaurants,
+            staggerBase: gi * 10,
+          ),
         ],
         const SizedBox(height: 16),
         // Pied global utile seulement à plusieurs restos (sinon le résumé
@@ -128,8 +148,10 @@ class CartLinesEditor extends StatelessWidget {
               cart.isNotEmpty &&
               !_hasUnavailable(cart.lines) &&
               ids.every((id) {
-                final r = Catalog.restaurantById(id);
-                return r != null &&
+                final r = restaurantUiById(id, apiRestaurants);
+                // Minimum inconnu : le serveur reste la source de vérité, on
+                // ne bloque pas l'utilisateur sur une valeur non fournie.
+                return r == null ||
                     cart.subtotalXofByRestaurant(id) >= r.minOrderXof;
               }),
           label: ctaLabel,
@@ -140,7 +162,7 @@ class CartLinesEditor extends StatelessWidget {
           onTap: () {
             final id = ids.firstOrNull;
             if (id != null) {
-              pushInShell(context, RestaurantScreen(restaurantId: id));
+              pushInShell(context, restaurantPage(id));
             } else {
               openTab(context, ShellCubit.tabSearch);
             }
@@ -162,16 +184,24 @@ class CartLinesEditor extends StatelessWidget {
 
 /// Bloc d'un restaurant : carte profil + lignes + résumé/min du groupe.
 class _GroupBlock extends StatelessWidget {
-  const _GroupBlock({required this.restaurantId, required this.staggerBase});
+  const _GroupBlock({
+    required this.restaurantId,
+    required this.apiRestaurants,
+    required this.staggerBase,
+  });
 
   final String restaurantId;
+  final Iterable<Restaurant> apiRestaurants;
   final int staggerBase;
 
   @override
   Widget build(BuildContext context) {
     final delivery = context.watch<DeliveryCubit>().state;
     final cart = context.watch<CartCubit>().state;
-    final restaurant = Catalog.restaurantById(restaurantId)!;
+    final restaurant = restaurantUiById(restaurantId, apiRestaurants);
+    if (restaurant == null) {
+      return _UnknownRestaurantGroup(restaurantId: restaurantId);
+    }
     final lines = cart.linesByRestaurant(restaurantId);
     final logo = restaurant.photos.firstOrNull;
     return Column(
@@ -179,10 +209,7 @@ class _GroupBlock extends StatelessWidget {
       children: [
         // Carte profil du resto — avatar + nom + zone, tap = menu.
         PressScale(
-          onTap: () => pushInShell(
-            context,
-            RestaurantScreen(restaurantId: restaurant.id),
-          ),
+          onTap: () => pushInShell(context, restaurantPage(restaurant.id)),
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -265,6 +292,35 @@ class _GroupBlock extends StatelessWidget {
               : null,
           distanceKm: delivery.distances[restaurantId],
         ),
+      ],
+    );
+  }
+}
+
+/// Groupe dont le restaurant n'est ni dans le catalogue API chargé ni dans le
+/// catalogue de démonstration : on affiche les lignes telles quelles (prix
+/// instantanés du panier) sans inventer de nom, d'horaires ni de minimum.
+class _UnknownRestaurantGroup extends StatelessWidget {
+  const _UnknownRestaurantGroup({required this.restaurantId});
+
+  final String restaurantId;
+
+  @override
+  Widget build(BuildContext context) {
+    final cart = context.watch<CartCubit>().state;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(t('client.detail.notFound'), style: KimchiTheme.body),
+        const SizedBox(height: 8),
+        for (final line in cart.linesByRestaurant(restaurantId))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              '${line.quantity} × ${line.name} · ${formatXof(line.totalXof)}',
+              style: KimchiTheme.caption,
+            ),
+          ),
       ],
     );
   }
@@ -429,6 +485,10 @@ class CartSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final belowMinimum = subtotalXof < restaurant.minOrderXof;
+    // Promotion locale : aucun `!` dans le résumé, même si un futur
+    // refactoring déplace les gardes ci-dessous.
+    final fee = feeXof;
+    final distance = distanceKm;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -444,19 +504,19 @@ class CartSummary extends StatelessWidget {
             value: formatXof(subtotalXof),
           ),
           const SizedBox(height: 6),
-          if (gateSatisfied && feeXof != null) ...[
-            if (distanceKm != null)
+          if (gateSatisfied && fee != null) ...[
+            if (distance != null)
               _SummaryRow(
                 label: t('client.cart.distanceEstimate', {
-                  'km': formatDistanceKm(distanceKm!),
+                  'km': formatDistanceKm(distance),
                 }),
                 value: '',
               ),
-            _SummaryRow(label: t('client.cart.fee'), value: formatXof(feeXof!)),
+            _SummaryRow(label: t('client.cart.fee'), value: formatXof(fee)),
             const Divider(height: 20, color: KimchiColors.sandStrong),
             _SummaryRow(
               label: t('client.cart.total'),
-              value: formatXof(subtotalXof + feeXof!),
+              value: formatXof(subtotalXof + fee),
               bold: true,
               valueColor: KimchiColors.primary,
             ),

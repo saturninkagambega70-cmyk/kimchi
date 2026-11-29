@@ -42,7 +42,8 @@ void main() {
     await tester.pumpWidget(
       harness.wrap(
         const MaterialApp(home: OrdersScreen()),
-        featureFixtures: false,
+        // Le panier résout ses restaurants via CatalogBloc (API d'abord).
+        featureFixtures: true,
       ),
     );
     await tester.pump();

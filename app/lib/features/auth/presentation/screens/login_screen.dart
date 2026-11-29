@@ -197,6 +197,8 @@ class _LoginViewState extends State<_LoginView> {
                               ),
                             ],
                             const SizedBox(height: 12),
+                            // Accès explicite à l'inscription : sans ce lien,
+                            // l'utilisateur reste bloqué sur la connexion.
                             PressScale(
                               onTap: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
@@ -205,18 +207,25 @@ class _LoginViewState extends State<_LoginView> {
                                   ),
                                 ),
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 6,
+                              child: Container(
+                                height: 48,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: KimchiColors.surface,
+                                  borderRadius: BorderRadius.circular(
+                                    KimchiRadius.x2l,
+                                  ),
+                                  border: Border.all(
+                                    color: KimchiColors.sandStrong,
+                                  ),
                                 ),
                                 child: Text(
                                   '${t('auth.noAccount')} ${t('auth.switchToRegister')}',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w700,
                                     color: KimchiColors.primary,
-                                    decoration: TextDecoration.underline,
                                   ),
                                 ),
                               ),

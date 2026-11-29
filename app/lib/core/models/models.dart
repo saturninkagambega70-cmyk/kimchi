@@ -84,6 +84,7 @@ class RestaurantModel {
     required this.pickupEnabled,
     required this.fullCodEnabled,
     this.phoneE164,
+    this.deliveryFeeXof,
   });
 
   final String id;
@@ -109,6 +110,10 @@ class RestaurantModel {
   /// Téléphone E.164 du restaurant (ex: `+22670123456`). Null = section
   /// téléphone masquée — jamais de numéro inventé (seed à renseigner).
   final String? phoneE164;
+
+  /// Frais de livraison de la zone active (API). Null = palier de base du
+  /// prototype (`deliveryFee(0)`) quand le catalogue legacy est utilisé.
+  final int? deliveryFeeXof;
 
   /// Ouvert maintenant — pilote la puce Ouvert/Ferme (AC4 : les horaires
   /// fermes ne retirent pas le restaurant de la liste).
@@ -234,6 +239,10 @@ enum OrderStatus {
   onTheWay,
   delivered,
   declined,
+
+  /// Annulation par le client (`cancelled` côté API), distincte de `declined`
+  /// qui reste un refus du restaurant.
+  cancelled,
 }
 
 /// Checkpoint horodate — la verite serveur affichee telle quelle.
@@ -317,7 +326,7 @@ class OrderModel {
 }
 
 /// Extension labels i18n des statuts — cle `client.orders.status.*`
-/// (held/accepted/preparing/ready/en_route/delivered/rejected).
+/// (`rejected`/`refused` = refus restaurant, `cancelled` = annulation client).
 extension OrderStatusI18n on OrderStatus {
   String get labelKey => switch (this) {
     OrderStatus.placed => 'client.orders.status.held',
@@ -327,7 +336,12 @@ extension OrderStatusI18n on OrderStatus {
     OrderStatus.onTheWay => 'client.orders.status.en_route',
     OrderStatus.delivered => 'client.orders.status.delivered',
     OrderStatus.declined => 'client.orders.status.rejected',
+    OrderStatus.cancelled => 'client.orders.status.cancelled',
   };
+
+  /// Les fonds ne sont plus détenus après annulation ou refus.
+  bool get fundsHeld =>
+      this != OrderStatus.declined && this != OrderStatus.cancelled;
 }
 
 /// Cles i18n checkout pour le dernier moyen de paiement (`account.payment`).

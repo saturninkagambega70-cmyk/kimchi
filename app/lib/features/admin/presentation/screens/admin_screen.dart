@@ -435,7 +435,9 @@ const Map<String, String> _statusLabelKeys = {
   'ready': 'client.orders.status.ready',
   'picked_up': 'client.orders.status.picked_up',
   'delivered': 'client.orders.status.delivered',
-  'cancelled': 'client.orders.status.rejected',
+  'cancelled': 'client.orders.status.cancelled',
+  'rejected': 'client.orders.status.rejected',
+  'refused': 'client.orders.status.refused',
 };
 
 const Map<String, int> _statusOrder = {

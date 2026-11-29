@@ -1,4 +1,6 @@
 import '../../../core/models/models.dart' as legacy;
+import '../../catalog/domain/entities/catalog_entities.dart';
+import '../../catalog/presentation/catalog_ui.dart';
 import '../domain/entities/order.dart';
 
 /// Adaptateurs présentation → vues historiques (`order_views.dart`).
@@ -6,6 +8,13 @@ import '../domain/entities/order.dart';
 /// Les widgets de suivi existants sont gelés (thème/i18n inchangés) : on leur
 /// fournit les mêmes modèles, construits à partir des entités de l'API. Aucune
 /// valeur n'est inventée : les checkpoints sont ceux renvoyés par le serveur.
+/// L'API ne snapshot pas le nom du restaurant dans la commande : on résout
+/// l'ObjectId depuis le catalogue API (chargé par `CatalogBloc`) avant de
+/// retomber sur le catalogue legacy. Jamais de titre vide sur une carte.
+String orderRestaurantName(Order order, Iterable<Restaurant> apiRestaurants) =>
+    restaurantUiById(order.restaurantId, apiRestaurants)?.name ??
+    order.restaurantName;
+
 extension ApiOrderStatusView on OrderStatus {
   legacy.OrderStatus get legacyStatus => switch (this) {
     OrderStatus.placed => legacy.OrderStatus.placed,
@@ -14,7 +23,7 @@ extension ApiOrderStatusView on OrderStatus {
     OrderStatus.ready => legacy.OrderStatus.ready,
     OrderStatus.pickedUp => legacy.OrderStatus.onTheWay,
     OrderStatus.delivered => legacy.OrderStatus.delivered,
-    OrderStatus.cancelled => legacy.OrderStatus.declined,
+    OrderStatus.cancelled => legacy.OrderStatus.cancelled,
   };
 }
 

@@ -80,6 +80,10 @@ class RestaurantBloc extends Bloc<RestaurantEvent, RestaurantState> {
 
   final RestaurantRepository repository;
 
+  /// Dernier ID demandé : le bouton « Réessayer » doit refaire la même
+  /// requête même quand le premier chargement a échoué (state sans détail).
+  String? _lastRequestedId;
+
   Future<void> _onOpened(
     RestaurantOpened event,
     Emitter<RestaurantState> emit,
@@ -91,7 +95,7 @@ class RestaurantBloc extends Bloc<RestaurantEvent, RestaurantState> {
     RestaurantRefreshed event,
     Emitter<RestaurantState> emit,
   ) async {
-    final id = state.detail?.restaurant.id;
+    final id = _lastRequestedId;
     if (id != null) await _load(emit, id: id);
   }
 
@@ -99,6 +103,7 @@ class RestaurantBloc extends Bloc<RestaurantEvent, RestaurantState> {
     Emitter<RestaurantState> emit, {
     required String id,
   }) async {
+    _lastRequestedId = id;
     emit(
       state.copyWith(
         status: RestaurantStatus.loading,

@@ -20,6 +20,8 @@ final class DeliveryState extends Equatable {
     this.distances = const <String, double>{},
     this.fulfillments = const <String, FulfillmentMode>{},
     this.contactPhone,
+    this.phoneVerified = false,
+    this.verifiedUserId,
     this.specialInstructions,
     this.promoCode,
   });
@@ -31,20 +33,39 @@ final class DeliveryState extends Equatable {
   final Map<String, double> distances;
   final Map<String, FulfillmentMode> fulfillments;
   final String? contactPhone;
+
+  /// Preuve locale d'OTP, toujours rattachée à une identité : `null` = invité.
+  /// Elle ne survit ni à un logout, ni à une 401, ni à un changement de compte.
+  final bool phoneVerified;
+  final String? verifiedUserId;
+
   final String? specialInstructions;
   final String? promoCode;
+
+  /// Un numéro vérifié pour un autre compte ne doit jamais être réutilisé.
+  bool phoneVerifiedFor(String? userId) =>
+      phoneVerified && verifiedUserId == userId;
 
   FulfillmentMode fulfillmentOf(String restaurantId) =>
       fulfillments[restaurantId] ?? FulfillmentMode.delivery;
 
-  /// Ids des groupes livrés (ceux qui ont besoin d'un pin confirmé).
-  List<String> restaurantIdsNeedingPin(Iterable<String> restaurantIds) =>
+  /// Adresse texte saisie par l'utilisateur — suffisante pour livrer. Le pin
+  /// carte reste un repère optionnel (l'API n'attend ni lat ni lng).
+  bool get hasDeliveryAddress =>
+      landmark != null && landmark!.trim().isNotEmpty;
+
+  /// Ids des groupes livrés (ceux qui ont besoin d'une adresse, pas d'un pin).
+  List<String> restaurantIdsNeedingAddress(Iterable<String> restaurantIds) =>
       restaurantIds
           .where((id) => fulfillmentOf(id) == FulfillmentMode.delivery)
           .toList(growable: false);
 
-  /// Aucun frais ne peut être affiché avant la confirmation du pin : on ne
-  /// facture jamais une distance supposée (FR-08, honnêteté des checkpoints).
+  /// Conservé pour les écrans historiques : la livraison ne dépend plus du pin.
+  List<String> restaurantIdsNeedingPin(Iterable<String> restaurantIds) =>
+      restaurantIdsNeedingAddress(restaurantIds);
+
+  /// Frais affichés : palier calculé au centre de zone quand aucun pin n'a
+  /// été posé, ou distance réelle au repère confirmé. Jamais de faux GPS.
   int feeFor(String restaurantId) =>
       fulfillmentOf(restaurantId) == FulfillmentMode.pickup
       ? 0
@@ -59,6 +80,8 @@ final class DeliveryState extends Equatable {
     distances,
     fulfillments,
     contactPhone,
+    phoneVerified,
+    verifiedUserId,
     specialInstructions,
     promoCode,
   ];
@@ -69,18 +92,55 @@ enum FulfillmentMode { delivery, pickup }
 /// Remplace l'ancien `AppState` gate livraison / champs du tunnel de
 /// confirmation. Les données restent en mémoire : aucun faux GPS persisté.
 class DeliveryCubit extends Cubit<DeliveryState> {
-  DeliveryCubit() : super(const DeliveryState());
+  DeliveryCubit({Iterable<RestaurantModel>? restaurants})
+    : _restaurants = List<RestaurantModel>.unmodifiable(
+        restaurants ?? Catalog.restaurants,
+      ),
+      super(const DeliveryState());
+
+  /// Catalogue de référence du gate. Les IDs API sont des ObjectId : le
+  /// catalogue legacy seul ne suffit pas à valider le tunnel de confirmation.
+  List<RestaurantModel> _restaurants;
+
+  /// Adopte les restaurants de la zone active (déjà convertis en modèles UI
+  /// avec les zones de l'onboarding). Sans pin, les frais sont recalculés
+  /// depuis cette zone ; aucun géocodage n'est inventé.
+  void setActiveRestaurants(Iterable<RestaurantModel> restaurants) {
+    final next = List<RestaurantModel>.unmodifiable(restaurants);
+    _restaurants = next.isEmpty ? Catalog.restaurants : next;
+    if (state.pin == null && state.hasDeliveryAddress) {
+      setAddress(
+        state.landmark,
+        restaurantIds: <String>{...state.fees.keys, ...state.decisions.keys},
+      );
+    }
+  }
+
+  RestaurantModel? _restaurant(String id) {
+    for (final restaurant in _restaurants) {
+      if (restaurant.id == id) return restaurant;
+    }
+    return Catalog.restaurantById(id);
+  }
+
+  /// Frais affichés sans pin : palier réel de la zone active quand l'API le
+  /// fournit, sinon palier de base du prototype.
+  int _baseFeeOf(RestaurantModel restaurant) =>
+      restaurant.deliveryFeeXof ?? deliveryFee(0) ?? 1000;
 
   /// Un groupe est valide si le minimum est atteint et si le mode choisi est
-  /// réellement desservi (livraison confirmée par le gate ou retrait autorisé).
+  /// réellement desservi : adresse texte renseignée pour la livraison (le pin
+  /// est optionnel), ou retrait autorisé. Un pin posé hors zone reste bloqué.
   bool groupValid(String restaurantId, {required int subtotalXof}) {
-    final restaurant = Catalog.restaurantById(restaurantId);
+    final restaurant = _restaurant(restaurantId);
     if (restaurant == null) return false;
     if (subtotalXof < restaurant.minOrderXof) return false;
     if (state.fulfillmentOf(restaurantId) == FulfillmentMode.pickup) {
       return restaurant.pickupEnabled;
     }
-    return state.decisions[restaurantId] is DeliveryDeliverable;
+    if (!state.hasDeliveryAddress) return false;
+    final decision = state.decisions[restaurantId];
+    return decision == null || decision is DeliveryDeliverable;
   }
 
   bool deliveryGateSatisfied(Iterable<cart.CartLine> lines) {
@@ -88,8 +148,7 @@ class DeliveryCubit extends Cubit<DeliveryState> {
     for (final line in lines) {
       if (!ids.contains(line.restaurantId)) ids.add(line.restaurantId);
     }
-    return state.pin != null &&
-        ids.isNotEmpty &&
+    return ids.isNotEmpty &&
         ids.every(
           (id) => groupValid(
             id,
@@ -110,6 +169,37 @@ class DeliveryCubit extends Cubit<DeliveryState> {
     emit(state.copyWith(fulfillments: next));
   }
 
+  /// Enregistre l'adresse texte. Sans pin, on applique le palier de base de la
+  /// zone choisie à l'onboarding : le frais affiché reste réel et honnête,
+  /// aucune coordonnée n'est inventée ni envoyée à l'API.
+  void setAddress(
+    String? address, {
+    Iterable<String> restaurantIds = const <String>[],
+  }) {
+    final trimmed = address?.trim();
+    final hasPin = state.pin != null;
+    final decisions = <String, DeliveryDecision>{};
+    final fees = <String, int>{};
+    if (!hasPin) {
+      for (final id in restaurantIds) {
+        if (state.fulfillmentOf(id) == FulfillmentMode.pickup) continue;
+        final restaurant = _restaurant(id);
+        if (restaurant == null) continue;
+        final fee = _baseFeeOf(restaurant);
+        decisions[id] = DeliveryDeliverable(feeXof: fee, distanceKm: 0);
+        fees[id] = fee;
+      }
+    }
+    emit(
+      state.copyWith(
+        landmark: trimmed == null || trimmed.isEmpty ? null : trimmed,
+        clearLandmark: trimmed == null || trimmed.isEmpty,
+        decisions: hasPin ? state.decisions : decisions,
+        fees: hasPin ? state.fees : fees,
+      ),
+    );
+  }
+
   Map<String, DeliveryDecision> confirmDeliveryLocation({
     required double lat,
     required double lng,
@@ -123,7 +213,7 @@ class DeliveryCubit extends Cubit<DeliveryState> {
     final distances = <String, double>{};
 
     for (final id in restaurantIds) {
-      final restaurant = Catalog.restaurantById(id);
+      final restaurant = _restaurant(id);
       if (restaurant == null) continue;
       final center = ZonePoint(
         lat: restaurant.zoneCenterLat,
@@ -150,6 +240,8 @@ class DeliveryCubit extends Cubit<DeliveryState> {
         distances: distances,
         fulfillments: state.fulfillments,
         contactPhone: state.contactPhone,
+        phoneVerified: state.phoneVerified,
+        verifiedUserId: state.verifiedUserId,
         specialInstructions: state.specialInstructions,
         promoCode: state.promoCode,
       ),
@@ -161,6 +253,8 @@ class DeliveryCubit extends Cubit<DeliveryState> {
     DeliveryState(
       fulfillments: const <String, FulfillmentMode>{},
       contactPhone: state.contactPhone,
+      phoneVerified: state.phoneVerified,
+      verifiedUserId: state.verifiedUserId,
       specialInstructions: state.specialInstructions,
       promoCode: state.promoCode,
     ),
@@ -168,11 +262,35 @@ class DeliveryCubit extends Cubit<DeliveryState> {
 
   void clear() => emit(const DeliveryState());
 
-  void setContactPhone(String? phone) {
+  /// Le contact saisi reste, mais sa preuve d'OTP est invalidée : on ne peut
+  /// pas prétendre qu'un nouveau compte a validé le numéro d'un précédent.
+  void clearPhoneVerification() => emit(
+    state.copyWith(
+      clearContactPhone: true,
+      clearPhoneVerified: true,
+      clearVerifiedUserId: true,
+    ),
+  );
+
+  /// [verifiedUserId] est l'id du compte connecté, ou `null` pour un invité.
+  /// Changer de numéro annule la vérification ; ressaisir le même numéro
+  /// (ex. tunnel de confirmation) la conserve.
+  void setContactPhone(
+    String? phone, {
+    bool verified = false,
+    String? verifiedUserId,
+  }) {
     final trimmed = phone?.trim();
+    final normalized = trimmed == null || trimmed.isEmpty ? null : trimmed;
+    final samePhone = normalized == state.contactPhone && normalized != null;
     emit(
       state.copyWith(
-        contactPhone: trimmed == null || trimmed.isEmpty ? null : trimmed,
+        contactPhone: normalized,
+        phoneVerified: verified ? true : (samePhone && state.phoneVerified),
+        verifiedUserId: verified
+            ? verifiedUserId
+            : (samePhone ? state.verifiedUserId : null),
+        clearVerifiedUserId: !verified && !samePhone,
       ),
     );
   }
@@ -205,7 +323,7 @@ class DeliveryCubit extends Cubit<DeliveryState> {
     }
     final groups = <(RestaurantModel, List<legacy.CartLine>, int, int, int)>[];
     for (final id in ids) {
-      final restaurant = Catalog.restaurantById(id);
+      final restaurant = _restaurant(id);
       if (restaurant == null) continue;
       final groupLines = [
         for (final line in lines.where((line) => line.restaurantId == id))
@@ -255,11 +373,15 @@ extension on DeliveryState {
     Map<String, double>? distances,
     Map<String, FulfillmentMode>? fulfillments,
     String? contactPhone,
+    bool? phoneVerified,
+    String? verifiedUserId,
     String? specialInstructions,
     String? promoCode,
     bool clearPin = false,
     bool clearLandmark = false,
     bool clearContactPhone = false,
+    bool clearPhoneVerified = false,
+    bool clearVerifiedUserId = false,
     bool clearSpecialInstructions = false,
     bool clearPromoCode = false,
   }) => DeliveryState(
@@ -272,6 +394,12 @@ extension on DeliveryState {
     contactPhone: clearContactPhone
         ? null
         : (contactPhone ?? this.contactPhone),
+    phoneVerified: clearPhoneVerified
+        ? false
+        : (phoneVerified ?? this.phoneVerified),
+    verifiedUserId: clearVerifiedUserId
+        ? null
+        : (verifiedUserId ?? this.verifiedUserId),
     specialInstructions: clearSpecialInstructions
         ? null
         : (specialInstructions ?? this.specialInstructions),

@@ -1,3 +1,4 @@
+import '../../../core/data/catalog.dart';
 import '../../../core/models/models.dart';
 import '../domain/entities/catalog_entities.dart';
 
@@ -51,6 +52,7 @@ RestaurantModel restaurantToUi(Restaurant restaurant, {Zone? zone}) {
     pickupEnabled: true,
     fullCodEnabled: true,
     phoneE164: restaurant.phone,
+    deliveryFeeXof: restaurant.deliveryFeeXof,
   );
 }
 
@@ -62,6 +64,23 @@ List<RestaurantModel> restaurantsToUi(
   return restaurants
       .map((r) => restaurantToUi(r, zone: byId[r.zoneId]))
       .toList(growable: false);
+}
+
+/// Lookup d'un restaurant référencé par le panier ou une commande.
+///
+/// Les IDs échanges avec l'API sont des ObjectId MongoDB (`_id`) : le
+/// catalogue legacy (`rest_chez_awa`) ne les connaît pas. On interroge donc
+/// d'abord les restaurants réellement chargés depuis l'API, puis seulement le
+/// catalogue de démonstration pour les écrans/tests historiques. Aucun
+/// opérateur `!` : un ID inconnu reste gérable par l'appelant.
+RestaurantModel? restaurantUiById(
+  String restaurantId,
+  Iterable<Restaurant> apiRestaurants,
+) {
+  for (final restaurant in apiRestaurants) {
+    if (restaurant.id == restaurantId) return restaurantToUi(restaurant);
+  }
+  return Catalog.restaurantById(restaurantId);
 }
 
 MenuCategoryModel categoryToUi(MenuCategory category) => MenuCategoryModel(

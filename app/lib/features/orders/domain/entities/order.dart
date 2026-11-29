@@ -15,7 +15,8 @@ enum OrderStatus {
 }
 
 extension OrderStatusI18n on OrderStatus {
-  /// Réutilise les clés existantes du catalogue FR — l'UI ne change pas.
+  /// Libellés FR : `cancelled` = annulation par le client, `rejected`/`refused`
+  /// = refus du restaurant. Ce sont deux réalités distinctes (FR-08).
   String get labelKey => switch (this) {
     OrderStatus.placed => 'client.orders.status.held',
     OrderStatus.accepted => 'client.orders.status.accepted',
@@ -23,8 +24,13 @@ extension OrderStatusI18n on OrderStatus {
     OrderStatus.ready => 'client.orders.status.ready',
     OrderStatus.pickedUp => 'client.orders.status.en_route',
     OrderStatus.delivered => 'client.orders.status.delivered',
-    OrderStatus.cancelled => 'client.orders.status.rejected',
+    OrderStatus.cancelled => 'client.orders.status.cancelled',
   };
+
+  /// Aucun fonds ne reste « détenu/sécurisé » une fois la commande annulée.
+  /// Le refus restaurant n'est pas une valeur wire de l'API : il arrive sous
+  /// `declined` côté modèle legacy, et est filtré dans ce modèle-là.
+  bool get fundsHeld => this != OrderStatus.cancelled;
 
   bool get isTerminal =>
       this == OrderStatus.delivered || this == OrderStatus.cancelled;

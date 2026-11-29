@@ -9,9 +9,13 @@ import '../catalog/presentation/bloc/catalog_event.dart';
 import '../catalog/presentation/bloc/catalog_state.dart';
 import '../catalog/presentation/catalog_ui.dart';
 import '../cart/cart.dart';
+import '../orders/domain/entities/order.dart';
+import '../orders/presentation/bloc/orders_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
-import '../../core/models/models.dart';
+// Les entités migrées (OrderStatus, CartLine) masquent leurs homonymes du
+// catalogue legacy importé plus bas pour les catégories piliers.
+import '../../core/models/models.dart' hide CartLine, OrderStatus;
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
@@ -48,47 +52,65 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Plats recents statiques — en production ils viennent de l'historique
-  /// (commentaire du web garde tel quel).
-  static const _recentDishes = [
-    (
-      id: 'item_awa_riz_gras',
-      restaurantName: 'Chez Awa',
-      dishName: 'Riz gras poulet',
-      detail: 'Il y a 2 jours',
-      photo: 'assets/photos/riz-gras.jpg',
-    ),
-    (
-      id: 'item_awa_to_gombo',
-      restaurantName: 'Chez Awa',
-      dishName: 'Tô sauce gombo',
-      detail: 'Il y a 2 sem.',
-      photo: 'assets/photos/to-gombo.jpg',
-    ),
-    (
-      id: 'item_baobab_poulet_braise',
-      restaurantName: 'Le Baobab',
-      dishName: 'Poulet bicyclette braisé',
-      detail: 'La semaine dernière',
-      photo: 'assets/photos/brochettes.jpg',
-    ),
-    (
-      id: 'item_baobab_gingembre',
-      restaurantName: 'Le Baobab',
-      dishName: 'Jus de gingembre',
-      detail: 'Il y a 3 jours',
-      photo: 'assets/photos/bissap.jpg',
-    ),
-  ];
+  /// « Commander à nouveau » vient uniquement de l'historique serveur : aucun
+  /// plat mocké, aucune date relative inventée. Le prix est celui renvoyé par
+  /// l'API à la commande (`unitPriceXof`), jamais un fallback à zéro.
+  List<_RecentDish> _recentDishes(
+    List<Order> orders,
+    List<MenuItemModel> uiItems,
+    Map<String, String> apiRestaurantNames,
+  ) {
+    final byId = <String, MenuItemModel>{
+      for (final item in uiItems) item.id: item,
+    };
+    final seen = <String>{};
+    final sorted = <Order>[...orders]
+      ..sort((a, b) => b.placedAt.compareTo(a.placedAt));
+    final result = <_RecentDish>[];
+    for (final order in sorted) {
+      if (order.status == OrderStatus.cancelled) continue;
+      for (final line in order.items) {
+        final item = byId[line.menuItemId];
+        if (item == null || !seen.add(line.menuItemId)) continue;
+        result.add(
+          _RecentDish(
+            item: item,
+            restaurantId: order.restaurantId,
+            // L'API ne snapshot pas le nom du restaurant dans la commande :
+            // on le résout depuis le catalogue API chargé par `CatalogBloc`.
+            restaurantName:
+                apiRestaurantNames[order.restaurantId] ?? order.restaurantName,
+            detail: t('client.orders.detail.placedAt', {
+              'at': _formatDay(order.placedAt),
+            }),
+            // Prix réellement payé, calculé côté serveur à la commande.
+            priceXof: line.unitPriceXof,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  static String _formatDay(DateTime at) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(at.day)}/${two(at.month)}/${at.year}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final catalog = context.watch<CatalogBloc>().state;
+    final orders = context.watch<OrdersBloc>().state.orders;
     final cards = restaurantsToUi(
       catalog.restaurants.where((r) => r.zoneId == currentZoneId()),
       zones: catalog.zones,
     );
     final uiItems = catalog.items.map(itemToUi).toList();
+    final apiRestaurantNames = <String, String>{
+      for (final restaurant in catalog.restaurants)
+        restaurant.id: restaurant.name,
+    };
+    final recentDishes = _recentDishes(orders, uiItems, apiRestaurantNames);
 
     // Decouverte — plats et boissons reels de l'API, scopes a la zone.
     final zoneIds = cards.map((r) => r.id).toSet();
@@ -231,73 +253,72 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 20),
-
             // ── Commander a nouveau — rail horizontal ────────────────────────
-            Stagger(
-              index: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          t('client.home.orderAgain'),
-                          style: KimchiTheme.h2,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _SeeAllLink(tab: ShellCubit.tabOrders),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 106,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _recentDishes.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) {
-                        final dish = _recentDishes[index];
-                        final item = uiItems.firstWhere(
-                          (i) =>
-                              i.name.toLowerCase() ==
-                              dish.dishName.toLowerCase(),
-                          orElse: () => MenuItemModel(
-                            id: dish.id,
-                            restaurantId: '',
-                            categoryId: '',
-                            name: dish.dishName,
-                            description: '',
-                            priceXof: 0,
-                            available: false,
-                            photoAsset: dish.photo,
+            // Aucune commande passée (ou catalogue pas encore chargé) : la
+            // section est masquée plutôt que d'afficher des plats inventés.
+            if (recentDishes.isNotEmpty) ...[
+              Stagger(
+                index: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            t('client.home.orderAgain'),
+                            style: KimchiTheme.h2,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                        );
-                        return DishCard(
-                          photoAsset: dish.photo,
-                          title: dish.dishName,
-                          subtitle: '${dish.restaurantName} • ${dish.detail}',
-                          priceLabel: formatXof(item.priceXof),
-                          onTap: () => openItemPage(context, item.id),
-                          dishId: item.id,
-                          onQuickAdd: item.available
-                              ? () => context.read<CartCubit>().add(
-                                  cartLineFromMenuItem(item),
-                                )
-                              : null,
-                        );
-                      },
+                        ),
+                        const SizedBox(width: 8),
+                        _SeeAllLink(tab: ShellCubit.tabOrders),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 106,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: recentDishes.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) {
+                          final dish = recentDishes[index];
+                          return DishCard(
+                            photoAsset: dish.item.photoAsset,
+                            title: dish.item.name,
+                            subtitle: '${dish.restaurantName} • ${dish.detail}',
+                            priceLabel: formatXof(dish.priceXof),
+                            onTap: () => openItemPage(
+                              context,
+                              dish.item.id,
+                              restaurantId: dish.restaurantId,
+                            ),
+                            dishId: dish.item.id,
+                            available: dish.item.available,
+                            onQuickAdd: dish.item.available
+                                ? () => context.read<CartCubit>().add(
+                                    CartLine(
+                                      itemId: dish.item.id,
+                                      restaurantId: dish.restaurantId,
+                                      name: dish.item.name,
+                                      priceXof: dish.priceXof,
+                                      quantity: 1,
+                                      photo: dish.item.photoAsset,
+                                    ),
+                                  )
+                                : null,
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 20),
+            ],
 
             // ── Pres de chez vous ────────────────────────────────────────────
             if (cards.isEmpty)
@@ -367,6 +388,24 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+/// Plat réellement commandé, enrichi depuis le catalogue API (photo, nom,
+/// disponibilité). Le prix vient de la commande serveur, pas du mock legacy.
+class _RecentDish {
+  const _RecentDish({
+    required this.item,
+    required this.restaurantId,
+    required this.restaurantName,
+    required this.detail,
+    required this.priceXof,
+  });
+
+  final MenuItemModel item;
+  final String restaurantId;
+  final String restaurantName;
+  final String detail;
+  final int priceXof;
+}
+
 /// Rail de decouverte — meme anatomie que « Commander a nouveau » (DishCard
 /// horizontales 90px) : titre h2 + plats/boissons reels du catalogue, tap
 /// vers la fiche plat. Masque si la zone n'a rien a montrer.
@@ -406,10 +445,18 @@ class _DiscoveryRail extends StatelessWidget {
                   title: item.name,
                   subtitle: restaurantNames[item.restaurantId] ?? '',
                   priceLabel: formatXof(item.priceXof),
-                  onTap: () => openItemPage(context, item.id),
+                  onTap: () => openItemPage(
+                    context,
+                    item.id,
+                    restaurantId: item.restaurantId,
+                  ),
                   dishId: item.id,
-                  onQuickAdd: () =>
-                      context.read<CartCubit>().add(cartLineFromMenuItem(item)),
+                  available: item.available,
+                  onQuickAdd: item.available
+                      ? () => context.read<CartCubit>().add(
+                          cartLineFromMenuItem(item),
+                        )
+                      : null,
                 );
               },
             ),
@@ -551,6 +598,10 @@ class _CategoryTile extends StatelessWidget {
                 style: KimchiTheme.caption.copyWith(
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
+                  // Le thème force une hauteur de ligne de 16/12 : sous un
+                  // textScaler 1.35 la tuile débordait de 5 px. On ancre la
+                  // ligne à 1x pour garder le rail à 86 px sans couper texte.
+                  height: 1,
                   letterSpacing: -0.1,
                   color: KimchiColors.ink,
                 ),

@@ -1,5 +1,6 @@
 import '../../../core/error/errors.dart';
 import '../../../core/network/token_storage.dart';
+import '../../../core/utils/ids.dart';
 import '../domain/entities/favorite.dart';
 import '../domain/repositories/favorites_repository.dart';
 import 'favorites_local_storage.dart';
@@ -30,9 +31,12 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
       _run(() async => (await _isGuest) ? _local.load() : _remote.load());
 
   @override
-  Future<Result<Favorite, Failure>> add(FavoriteTarget target) => _run(
-    () async => (await _isGuest) ? _local.add(target) : _remote.add(target),
-  );
+  Future<Result<Favorite, Failure>> add(FavoriteTarget target) =>
+      _run(() async {
+        if (await _isGuest) return _local.add(target);
+        _checkRemoteId(target);
+        return _remote.add(target);
+      });
 
   @override
   Future<Result<void, Failure>> remove(FavoriteTarget target) => _run(() async {
@@ -40,8 +44,27 @@ class FavoritesRepositoryImpl implements FavoritesRepository {
       await _local.remove(target);
       return;
     }
+    _checkRemoteId(target);
     await _remote.remove(target);
   });
+
+  /// Un id du catalogue de démonstration n'est pas un ObjectId : le refuser
+  /// avant l'envoi évite une 422 Zod sans message lisible pour l'utilisateur.
+  void _checkRemoteId(FavoriteTarget target) {
+    final id = target.restaurantId ?? target.menuItemId ?? '';
+    if (isApiObjectId(id)) return;
+    throw ServerFailure(
+      'ObjectId invalide',
+      statusCode: 422,
+      code: 'validation',
+      fieldErrors: [
+        FieldError(
+          target.restaurantId != null ? 'restaurantId' : 'menuItemId',
+          'invalid_object_id',
+        ),
+      ],
+    );
+  }
 
   Future<bool> get _isGuest async {
     final token = await _tokenStorage.readAccessToken();

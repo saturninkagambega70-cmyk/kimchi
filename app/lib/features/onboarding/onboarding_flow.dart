@@ -5,12 +5,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
 
+import '../../app/navigation.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
 import '../../core/data/catalog.dart';
 import '../../injection.dart';
 import '../account/presentation/bloc/account_bloc.dart';
 import '../account/presentation/bloc/account_event.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import '../auth/presentation/bloc/auth_event.dart';
+import '../auth/presentation/screens/login_screen.dart';
+import '../auth/presentation/screens/register_screen.dart';
+import '../auth/presentation/widgets/auth_messages.dart';
 import '../catalog/presentation/bloc/zone_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
@@ -192,10 +198,51 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     if (nav.canPop()) nav.pop();
   }
 
-  void _login() {
-    // Comme le web : « Se connecter » clot l'onboarding sans session fictive.
-    // Le vrai compte se cree via OTP depuis le profil (ProfileLoginToggle).
-    _finish();
+  AuthBloc? _authBloc() {
+    try {
+      return context.read<AuthBloc>();
+    } on ProviderNotFoundException {
+      return sl.isRegistered<AuthBloc>() ? sl<AuthBloc>() : null;
+    }
+  }
+
+  /// Connexion réelle : plus de session fictive ni de faux code SMS. Les
+  /// champs email/mot de passe de cette étape alimentent `AuthBloc`.
+  Future<void> _login() async {
+    final bloc = _authBloc();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (bloc == null || email.isEmpty || password.isEmpty) {
+      // Saisie incomplète (ou écran isolé sans bloc) : le vrai écran de
+      // connexion valide les champs et donne aussi accès à l'inscription.
+      await pushTakeover<void>(context, LoginScreen(authBloc: bloc));
+      if (mounted && bloc?.state.isAuthenticated == true) _finish();
+      return;
+    }
+    if (bloc.state.isAuthenticated) {
+      _finish();
+      return;
+    }
+    final settled = bloc.stream.firstWhere(
+      (state) => state.isAuthenticated || state.failure != null,
+    );
+    bloc.add(AuthLoginSubmitted(email: email, password: password));
+    final state = await settled;
+    if (!mounted) return;
+    if (state.isAuthenticated) {
+      _finish();
+    } else if (state.failure != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(authFailureMessage(state.failure!))),
+      );
+    }
+  }
+
+  /// Lien d'inscription : `POST /auth/register` passe par le même AuthBloc.
+  Future<void> _register() async {
+    final bloc = _authBloc();
+    await pushTakeover<void>(context, RegisterScreen(authBloc: bloc));
+    if (mounted && bloc?.state.isAuthenticated == true) _finish();
   }
 
   double get _progress => switch (_step) {
@@ -275,6 +322,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                         setState(() => _showPassword = !_showPassword),
                     onBack: _back,
                     onLogin: _login,
+                    onRegister: _register,
                   ),
                   _Step.otp => _OtpStep(
                     key: const ValueKey('otp'),
@@ -676,6 +724,7 @@ class _PhoneStep extends StatelessWidget {
     required this.onTogglePassword,
     required this.onBack,
     required this.onLogin,
+    required this.onRegister,
   });
 
   final TextEditingController emailController;
@@ -684,6 +733,7 @@ class _PhoneStep extends StatelessWidget {
   final VoidCallback onTogglePassword;
   final VoidCallback onBack;
   final VoidCallback onLogin;
+  final VoidCallback onRegister;
 
   @override
   Widget build(BuildContext context) {
@@ -808,6 +858,28 @@ class _PhoneStep extends StatelessWidget {
                 const SizedBox(height: 20),
                 // CTA principal
                 _PrimaryCta(label: t('account.signIn'), onTap: onLogin),
+                const SizedBox(height: 12),
+                // Inscription réelle via POST /auth/register.
+                PressScale(
+                  onTap: onRegister,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: KimchiColors.surface,
+                      borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                      border: Border.all(color: KimchiColors.sandStrong),
+                    ),
+                    child: Text(
+                      '${t('auth.noAccount')} ${t('auth.switchToRegister')}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: KimchiColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 20),
                 // Séparateur « ou »
                 const Row(
@@ -829,9 +901,12 @@ class _PhoneStep extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Bouton Google — carte surface avec ombre
+                // Bouton Google — message honnête : pas de OAuth critiques
+                // dans cette version, on ne simule jamais une connexion.
                 PressScale(
-                  onTap: onLogin,
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t('common.googleUnavailable'))),
+                  ),
                   child: Container(
                     height: 56,
                     alignment: Alignment.center,

@@ -13,6 +13,7 @@ import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/auth/domain/repositories/auth_repository.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_state.dart';
+import 'package:kimchi_client/features/auth/presentation/widgets/phone_verification_observer.dart';
 import 'package:kimchi_client/features/cart/data/cart_storage.dart';
 import 'package:kimchi_client/features/cart/presentation/bloc/cart_cubit.dart';
 import 'package:kimchi_client/features/catalog/presentation/bloc/catalog_bloc.dart';
@@ -236,39 +237,48 @@ class TestOrdersBloc extends OrdersBloc {
 class AppHarness {
   AppHarness({
     AuthUser? user,
+    AuthBloc? auth,
+    OrdersBloc? orders,
+    CheckoutBloc? checkout,
     CartCubit? cart,
+    CatalogBloc? catalogBloc,
     Iterable<FavoriteTarget> favorites = const [],
     Iterable<Address> addresses = const [],
     String? displayName,
   }) : cart = cart ?? CartCubit(storage: InMemoryCartStorage()),
-       auth = TestAuthBloc(
-         user == null
-             ? null
-             : AuthSession(
-                 user: user,
-                 tokens: const AuthTokens(
-                   accessToken: 'test-access',
-                   refreshToken: 'test-refresh',
-                 ),
-               ),
-       ),
+       auth =
+           auth ??
+           TestAuthBloc(
+             user == null
+                 ? null
+                 : AuthSession(
+                     user: user,
+                     tokens: const AuthTokens(
+                       accessToken: 'test-access',
+                       refreshToken: 'test-refresh',
+                     ),
+                   ),
+           ),
        favoritesBloc = TestFavoritesBloc(initial: favorites),
        account = TestAccountBloc(
          user: user,
          displayName: displayName,
          addresses: addresses,
-       );
+       ),
+       orders = orders ?? TestOrdersBloc(),
+       checkout = checkout ?? CheckoutBloc(repository: EmptyOrdersRepository()),
+       catalog =
+           catalogBloc ?? CatalogBloc(repository: FakeCatalogRepository());
 
   final ShellCubit shell = ShellCubit();
   final CartCubit cart;
+  final CatalogBloc catalog;
   final DeliveryCubit delivery = DeliveryCubit();
   final AuthBloc auth;
   final FavoritesBloc favoritesBloc;
   final AccountBloc account;
-  final OrdersBloc orders = TestOrdersBloc();
-  final CheckoutBloc checkout = CheckoutBloc(
-    repository: EmptyOrdersRepository(),
-  );
+  final OrdersBloc orders;
+  final CheckoutBloc checkout;
   final ReviewCubit reviews = ReviewCubit();
 
   bool _shellRegistered = false;
@@ -297,10 +307,8 @@ class AppHarness {
         BlocProvider<OrdersBloc>.value(value: orders),
         BlocProvider<CheckoutBloc>.value(value: checkout),
         BlocProvider<ReviewCubit>.value(value: reviews),
+        BlocProvider<CatalogBloc>.value(value: catalog),
         if (featureFixtures) ...[
-          BlocProvider<CatalogBloc>(
-            create: (_) => CatalogBloc(repository: FakeCatalogRepository()),
-          ),
           BlocProvider<SearchBloc>(
             create: (_) => SearchBloc(repository: FakeCatalogRepository()),
           ),
@@ -317,7 +325,7 @@ class AppHarness {
           ),
         ],
       ],
-      child: child,
+      child: PhoneVerificationObserver(child: child),
     );
   }
 
@@ -336,6 +344,9 @@ class AppHarness {
 Widget withAppBlocs(
   Widget child, {
   AuthUser? user,
+  AuthBloc? auth,
+  OrdersBloc? orders,
+  CheckoutBloc? checkout,
   CartCubit? cart,
   Iterable<FavoriteTarget> favorites = const [],
   Iterable<Address> addresses = const [],
@@ -345,6 +356,9 @@ Widget withAppBlocs(
 }) {
   final harness = AppHarness(
     user: user,
+    auth: auth,
+    orders: orders,
+    checkout: checkout,
     cart: cart,
     favorites: favorites,
     addresses: addresses,

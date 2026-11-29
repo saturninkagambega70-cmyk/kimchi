@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../app/detail_pages.dart';
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
 import '../../app/shell_cubit.dart';
 import '../../core/data/catalog.dart';
 import '../../core/i18n/i18n.dart';
+import '../../features/catalog/presentation/bloc/catalog_bloc.dart';
+import '../../features/catalog/presentation/catalog_ui.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/app_theme.dart';
@@ -14,7 +17,6 @@ import '../../core/utils/money.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/favorite_button.dart';
 import '../../widgets/press_scale.dart';
-import '../restaurant/restaurant_screen.dart';
 import 'presentation/bloc/favorites_bloc.dart';
 
 /// Favoris — portage de `favoris/page.tsx` : restaurants et plats preferes.
@@ -35,11 +37,29 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<FavoritesBloc>().state;
-    final restaurants = Catalog.restaurants
-        .where((r) => state.isRestaurantFavorite(r.id))
+    final catalog = context.watch<CatalogBloc>().state;
+    // Les favoris connectés contiennent des ObjectId : on les résout contre
+    // le catalogue API, avec le catalogue de démo pour les favoris invités
+    // déjà stockés localement. Sans cela la liste restait vide en production.
+    final apiRestaurants = <String, RestaurantModel>{
+      for (final r in restaurantsToUi(
+        catalog.restaurants,
+        zones: catalog.zones,
+      ))
+        r.id: r,
+      for (final r in Catalog.restaurants) r.id: r,
+    };
+    final apiDishes = <String, MenuItemModel>{
+      for (final item in catalog.items.map(itemToUi)) item.id: item,
+      for (final item in Catalog.items) item.id: item,
+    };
+    final restaurants = state.restaurantIds
+        .map((id) => apiRestaurants[id])
+        .whereType<RestaurantModel>()
         .toList();
-    final dishes = Catalog.items
-        .where((i) => state.isDishFavorite(i.id))
+    final dishes = state.dishIds
+        .map((id) => apiDishes[id])
+        .whereType<MenuItemModel>()
         .toList();
     final isEmpty = restaurants.isEmpty && dishes.isEmpty;
     final loading =
@@ -182,10 +202,7 @@ class _FavoriteRestaurantTile extends StatelessWidget {
         children: [
           Expanded(
             child: PressScale(
-              onTap: () => pushInShell(
-                context,
-                RestaurantScreen(restaurantId: restaurant.id),
-              ),
+              onTap: () => pushInShell(context, restaurantPage(restaurant.id)),
               child: Row(
                 children: [
                   ClipRRect(
@@ -266,7 +283,11 @@ class _FavoriteDishTile extends StatelessWidget {
         children: [
           Expanded(
             child: PressScale(
-              onTap: () => openItemPage(context, dish.id),
+              onTap: () => openItemPage(
+                context,
+                dish.id,
+                restaurantId: dish.restaurantId,
+              ),
               child: Row(
                 children: [
                   ClipRRect(

@@ -50,3 +50,10 @@ final class AuthSessionRefreshed extends AuthEvent {
 final class AuthLoggedOut extends AuthEvent {
   const AuthLoggedOut();
 }
+
+/// 401 métier : le token est périmé ou révoqué. On efface la session locale
+/// (sans refaire de refresh réseau, déjà tenté par l'intercepteur) et on passe
+/// en invité pour que le guard du routeur laisse la porte de connexion ouverte.
+final class AuthSessionExpired extends AuthEvent {
+  const AuthSessionExpired();
+}

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/theme/kimchi_icons.dart';
 
+import '../app/navigation.dart';
+import '../core/error/errors.dart';
 import '../core/i18n/i18n.dart';
 import '../core/theme/app_theme.dart';
 import '../features/favorites/domain/entities/favorite.dart';
@@ -49,68 +51,123 @@ class _FavoriteButtonState extends State<FavoriteButton>
     super.dispose();
   }
 
+  FavoriteTarget? get _target {
+    final restaurantId = widget.restaurantId;
+    if (restaurantId != null && restaurantId.isNotEmpty) {
+      return FavoriteTarget.restaurant(restaurantId);
+    }
+    final dishId = widget.dishId;
+    if (dishId != null && dishId.isNotEmpty) return FavoriteTarget.dish(dishId);
+    return null;
+  }
+
   void _toggle() {
-    final target = widget.restaurantId != null
-        ? FavoriteTarget.restaurant(widget.restaurantId!)
-        : widget.dishId != null
-        ? FavoriteTarget.dish(widget.dishId!)
-        : null;
+    final target = _target;
     if (target == null) return;
     context.read<FavoritesBloc>().add(FavoriteToggled(target));
     _pop.forward(from: 0);
   }
 
+  /// Un échec (401, 403, 422, réseau, cache) reste invisible si l'on se
+  /// contente du rollback optimiste : on l'annonce ici, au plus près du cœur.
+  void _showFailure(BuildContext context, Failure failure) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null) return;
+    final requiresSignIn = failure is AuthFailure;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(_message(failure)),
+          action: requiresSignIn
+              ? SnackBarAction(
+                  label: t('account.signIn'),
+                  onPressed: () => openLogin(context),
+                )
+              : null,
+        ),
+      );
+  }
+
+  String _message(Failure failure) => switch (failure) {
+    AuthFailure(statusCode: 401) => t('auth.errors.sessionExpired'),
+    AuthFailure() => t('account.favoriteAuthRequired'),
+    ServerFailure(statusCode: 422) =>
+      '${t('account.favoriteInvalid')} ${failure.message}',
+    NetworkFailure() => t('auth.errors.network'),
+    CacheFailure() => t('account.favoriteCacheError'),
+    _ => t('account.favoriteError'),
+  };
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<FavoritesBloc>().state;
-    final favorited = widget.restaurantId != null
-        ? state.isRestaurantFavorite(widget.restaurantId!)
-        : widget.dishId != null && state.isDishFavorite(widget.dishId!);
+    final target = _target;
+    final favorited = target == null
+        ? false
+        : target.restaurantId != null
+        ? state.isRestaurantFavorite(target.restaurantId!)
+        : state.isDishFavorite(target.menuItemId!);
 
     final filled = widget.variant == FavoriteVariant.filled;
     final bare = widget.variant == FavoriteVariant.bare;
-    final background = filled ? KimchiColors.sand : Colors.transparent;
+    final background = favorited
+        ? KimchiColors.primary
+        : filled
+        ? KimchiColors.sand
+        : Colors.transparent;
+    final iconColor = favorited && filled
+        ? KimchiColors.ivory
+        : favorited
+        ? KimchiColors.primary
+        : KimchiColors.inkSoft;
 
-    return Semantics(
-      button: true,
-      label: favorited ? t('account.removeFavorite') : t('account.addFavorite'),
-      child: PressScale(
-        onTap: _toggle,
-        child: ScaleTransition(
-          scale: TweenSequence<double>([
-            TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.9), weight: 30),
-            TweenSequenceItem(
-              tween: Tween(
-                begin: 0.9,
-                end: 1.08,
-              ).chain(CurveTween(curve: Curves.easeOutBack)),
-              weight: 50,
-            ),
-            TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0), weight: 20),
-          ]).animate(_pop),
-          child: bare
-              ? Icon(
-                  favorited ? LucideIcons.heart : LucideIcons.heart,
-                  size: 22,
-                  color: favorited
-                      ? KimchiColors.primary
-                      : KimchiColors.inkSoft,
-                )
-              : Container(
-                  width: filled ? 32 : 28,
-                  height: filled ? 32 : 28,
-                  decoration: BoxDecoration(
-                    color: background,
-                    borderRadius: BorderRadius.circular(999),
+    return BlocListener<FavoritesBloc, FavoritesState>(
+      listenWhen: (previous, current) =>
+          target != null &&
+          current.failedKey == target.key &&
+          current.failure != null &&
+          (previous.failedKey != current.failedKey ||
+              previous.failure != current.failure),
+      listener: (context, state) => _showFailure(context, state.failure!),
+      child: Semantics(
+        button: true,
+        label: favorited
+            ? t('account.removeFavorite')
+            : t('account.addFavorite'),
+        child: PressScale(
+          onTap: _toggle,
+          child: ScaleTransition(
+            scale: TweenSequence<double>([
+              TweenSequenceItem(tween: Tween(begin: 1.0, end: 0.9), weight: 30),
+              TweenSequenceItem(
+                tween: Tween(
+                  begin: 0.9,
+                  end: 1.08,
+                ).chain(CurveTween(curve: Curves.easeOutBack)),
+                weight: 50,
+              ),
+              TweenSequenceItem(
+                tween: Tween(begin: 1.08, end: 1.0),
+                weight: 20,
+              ),
+            ]).animate(_pop),
+            child: bare
+                ? Icon(LucideIcons.heart, size: 22, color: iconColor)
+                : Container(
+                    width: filled ? 32 : 28,
+                    height: filled ? 32 : 28,
+                    decoration: BoxDecoration(
+                      color: background,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Icon(
+                      LucideIcons.heart,
+                      size: filled ? 18 : 16,
+                      color: iconColor,
+                    ),
                   ),
-                  child: Icon(
-                    favorited ? LucideIcons.heart : LucideIcons.heart,
-                    size: filled ? 18 : 16,
-                    color: favorited
-                        ? KimchiColors.primary
-                        : KimchiColors.inkSoft,
-                  ),
-                ),
+          ),
         ),
       ),
     );

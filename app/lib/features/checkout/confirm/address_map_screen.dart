@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/domain/delivery.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../../core/location/location_picker.dart';
+import '../../../core/location/location_service.dart';
 import '../../../core/map/kimchi_map.dart';
 import '../../../app/navigation.dart';
 import '../../account/domain/entities/address.dart';
@@ -18,26 +19,45 @@ import 'checkout_widgets.dart';
 import 'tile_config.dart';
 
 /// Page carte — plein écran + sheet repères (logique Quartier + Repère,
-/// jamais d'adresse postale) : pin fixe au centre, la carte bouge ; bulle =
-/// quartier courant ou repère saisi (jamais de rue détectée, pas de géocodage).
-/// Pan/zoom libre, seul le centre au confirm est vérifié (bbox Ouaga).
-/// Retour : `pop((ZonePoint, String))` ou null si abandon.
+/// jamais d'adresse postale). Le repère rouge est ancré à des coordonnées :
+/// la carte se déplace librement sous lui, un tap pose le repère où l'on
+/// touche, et le point GPS bleu (quand il est connu) reste distinct.
+/// Bulle = quartier courant ou repère saisi (jamais de rue ni géocodage).
+/// Pan/zoom libres (boutons +, -, pincement, molette), seul le repère au
+/// confirm est vérifié (bboxes Ouaga + Koudougou).
+/// Retour : `pop((ZonePoint, String))`.
 class AddressMapScreen extends StatefulWidget {
-  const AddressMapScreen({super.key, required this.initialPin, this.landmark});
+  const AddressMapScreen({
+    super.key,
+    required this.initialPin,
+    this.landmark,
+    this.locationService,
+  });
 
   final ZonePoint? initialPin;
   final String? landmark;
+
+  /// Injectable pour les tests widget : aucun plugin natif, aucune permission
+  /// réelle demandée pendant `flutter test`.
+  final LocationService? locationService;
 
   @override
   State<AddressMapScreen> createState() => _AddressMapScreenState();
 }
 
-class _AddressMapScreenState extends State<AddressMapScreen> {
+class _AddressMapScreenState extends State<AddressMapScreen>
+    with TickerProviderStateMixin {
   final _mapController = MapController();
   late final TextEditingController _landmarkController;
+  late final LocationService _location;
+  late final AnimationController _flyController;
   late LatLng _center;
-  bool _gpsBusy = false;
-  bool _gpsDenied = false;
+  late LatLng _pin;
+  LatLng? _myPosition;
+  double _zoom = 14;
+  bool _locating = false;
+  Animation<Offset>? _flight;
+  double _flightZoom = 14;
 
   static final _defaultCenter = LatLng(
     (ouagaBounds.minLat + ouagaBounds.maxLat) / 2,
@@ -54,58 +74,106 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
     super.initState();
     final pin = widget.initialPin;
     _center = pin == null ? _defaultCenter : LatLng(pin.lat, pin.lng);
+    _pin = _center;
+    _location = widget.locationService ?? defaultLocationService();
+    _flyController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
     _landmarkController = TextEditingController(text: widget.landmark ?? '');
   }
 
   @override
   void dispose() {
+    _flyController
+      ..removeListener(_onFlightTick)
+      ..dispose();
     _mapController.dispose();
     _landmarkController.dispose();
     super.dispose();
   }
 
-  bool get _inZone =>
-      inOuaga(ZonePoint(lat: _center.latitude, lng: _center.longitude));
+  ZonePoint get _pinPoint => ZonePoint(lat: _pin.latitude, lng: _pin.longitude);
 
-  Future<void> _goToGps() async {
-    if (_gpsBusy) return;
-    setState(() {
-      _gpsBusy = true;
-      _gpsDenied = false;
-    });
-    try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        if (mounted) setState(() => _gpsDenied = true);
-        return;
-      }
-      final pos = await Geolocator.getCurrentPosition();
-      _mapController.move(LatLng(pos.latitude, pos.longitude), 15);
-      if (mounted) {
-        setState(() => _center = LatLng(pos.latitude, pos.longitude));
-      }
-    } catch (_) {
-      if (mounted) setState(() => _gpsDenied = true);
-    } finally {
-      if (mounted) setState(() => _gpsBusy = false);
-    }
+  bool get _inZone => inCoveredZone(_pinPoint);
+
+  /// Zone du repère (Koudougou si le pin y est, sinon zone active) : elle
+  /// suit les coordonnées confirmées, pas le choix d'onboarding périmé.
+  String get _zoneId => coveredZoneId(_pinPoint, currentZoneId());
+
+  /// Vol animé court : le marqueur est posé immédiatement, la caméra le rejoint
+  /// sans déplacement brutal (450 ms), puis reste libre (pan/pincement/molette).
+  void _flyTo(LatLng target, {required double zoom}) {
+    final begin = _center;
+    _flightZoom = zoom;
+    _flight =
+        Tween<Offset>(
+          begin: Offset(begin.latitude, begin.longitude),
+          end: Offset(target.latitude, target.longitude),
+        ).animate(
+          CurvedAnimation(parent: _flyController, curve: Curves.easeOutCubic),
+        );
+    _flyController
+      ..removeListener(_onFlightTick)
+      ..addListener(_onFlightTick)
+      ..forward(from: 0);
   }
 
-  ZonePoint get _pin =>
-      ZonePoint(lat: _center.latitude, lng: _center.longitude);
+  void _onFlightTick() {
+    final flight = _flight;
+    if (flight == null || !mounted) return;
+    final value = flight.value;
+    _mapController.move(LatLng(value.dx, value.dy), _flightZoom);
+  }
+
+  void _changeZoom(double delta) {
+    _flyTo(_center, zoom: (_zoom + delta).clamp(2.0, 19.0).toDouble());
+  }
+
+  Future<void> _locateMe() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    final position = await pickCurrentLocation(context, service: _location);
+    if (!mounted) return;
+    setState(() => _locating = false);
+    if (position == null) return;
+    final target = LatLng(position.lat, position.lng);
+    setState(() {
+      _pin = target;
+      _center = target;
+      _myPosition = target;
+      // Pré-remplissage honnête : l'utilisateur peut remplacer ce repère par
+      // un point plus précis (portail, mosquée…) avant de confirmer.
+      if (_landmarkController.text.trim().isEmpty) {
+        _landmarkController.text = _coordinatesLabelFor(position);
+      }
+    });
+    _flyTo(target, zoom: 15);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(t('client.location.positionFound')),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
+  String _coordinatesLabelFor(GeoCoordinates position) =>
+      t('client.location.coordinates', {
+        'lat': position.lat.toStringAsFixed(5),
+        'lng': position.lng.toStringAsFixed(5),
+      });
 
   /// Confirme : sauvegarde le repère (si renseigné et nouveau) puis pop.
   void _confirm() {
     if (!_inZone) return;
     final account = context.read<AccountBloc>();
     final mark = _landmarkController.text.trim();
-    final lat = _center.latitude;
-    final lng = _center.longitude;
-    final zoneId = currentZoneId();
+    final lat = _pin.latitude;
+    final lng = _pin.longitude;
+    final zoneId = _zoneId;
     final duplicate = account.state.addresses.any(
       (a) => a.line == mark && a.lat == lat && a.lng == lng,
     );
@@ -122,7 +190,11 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
         ),
       );
     }
-    if (mounted) Navigator.of(context).pop((_pin, mark));
+    if (mounted) {
+      Navigator.of(
+        context,
+      ).pop((ZonePoint(lat: _pin.latitude, lng: _pin.longitude), mark));
+    }
   }
 
   /// Sélection d'un repère enregistré : pop immédiat avec ses valeurs.
@@ -206,7 +278,7 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
   @override
   Widget build(BuildContext context) {
     final inZone = _inZone;
-    final zoneName = t('client.zones.${currentZoneId()}');
+    final zoneName = t('client.zones.$_zoneId');
     final mark = _landmarkController.text.trim();
     final bubble = mark.isNotEmpty ? mark : zoneName;
     final media = MediaQuery.of(context);
@@ -216,15 +288,23 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
-          // 1. Carte plein écran.
+          // 1. Carte plein écran : pan libre, pincement/molette, tap = pin.
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
               initialCenter: _center,
-              initialZoom: 14,
+              initialZoom: _zoom,
+              onTap: (_, point) {
+                if (!mounted) return;
+                setState(() => _pin = point);
+              },
               onPositionChanged: (pos, _) {
-                final c = pos.center;
-                if (c != _center) setState(() => _center = c);
+                if (pos.center != _center || pos.zoom != _zoom) {
+                  setState(() {
+                    _center = pos.center;
+                    _zoom = pos.zoom;
+                  });
+                }
               },
             ),
             children: [
@@ -232,45 +312,72 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
                 urlTemplate: TileConfig.tileUrlTemplate,
                 userAgentPackageName: TileConfig.userAgentPackageName,
               ),
-            ],
-          ),
-
-          // 2. Pin central fixe + bulle (quartier ou repère, jamais de rue).
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 40),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+              // Marqueur rouge Kimchi ancré aux coordonnées : il ne suit pas
+              // la caméra, on peut déplacer la carte sous lui librement.
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: _pin,
+                    // Assez de place pour l'étiquette « GPS : lat, lng » même
+                    // avec la hauteur de ligne héritée du thème : sinon le
+                    // Column déborde de quelques pixels (bande jaune/noire).
+                    width: 220,
+                    height: 96,
+                    alignment: Alignment.bottomCenter,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: KimchiColors.ink,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            bubble,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: KimchiColors.surface,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Icon(
+                          LucideIcons.mapPin,
+                          size: 40,
+                          color: KimchiColors.primary,
+                        ),
+                      ],
                     ),
-                    decoration: BoxDecoration(
-                      color: KimchiColors.ink,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      bubble,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: KimchiColors.surface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                  ),
+                  // Point GPS bleu : position réelle distincte du repère
+                  // rouge que l'utilisateur choisit pour la livraison.
+                  if (_myPosition != null)
+                    Marker(
+                      point: _myPosition!,
+                      width: 18,
+                      height: 18,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: KimchiColors.gps,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: KimchiColors.surface,
+                            width: 2,
+                          ),
+                          boxShadow: KimchiShadows.card,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Icon(
-                    LucideIcons.mapPin,
-                    size: 40,
-                    color: KimchiColors.primary,
-                  ),
                 ],
               ),
-            ),
+            ],
           ),
 
           // 3. Fermer (haut-gauche).
@@ -353,37 +460,104 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
               ),
             ),
 
-          // 6. Recentrage GPS (au-dessus du sheet).
+          // 6. Zoom explicite (+/-), en plus du pincement et de la molette.
+          Positioned(
+            right: 16,
+            bottom: media.size.height * _sheetInitial + 68,
+            child: Column(
+              children: [
+                Tooltip(
+                  message: t('client.location.zoomIn'),
+                  child: PressScale(
+                    onTap: () => _changeZoom(1),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: KimchiColors.surface,
+                        shape: BoxShape.circle,
+                        boxShadow: KimchiShadows.card,
+                      ),
+                      child: const Icon(
+                        LucideIcons.plus,
+                        size: 18,
+                        color: KimchiColors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Tooltip(
+                  message: t('client.location.zoomOut'),
+                  child: PressScale(
+                    onTap: () => _changeZoom(-1),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: KimchiColors.surface,
+                        shape: BoxShape.circle,
+                        boxShadow: KimchiShadows.card,
+                      ),
+                      child: const Icon(
+                        LucideIcons.minus,
+                        size: 18,
+                        color: KimchiColors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 7. « Ma position » — libellé visible, icône GPS, permission et
+          // position réelles demandées via le service injectable.
           Positioned(
             right: 16,
             bottom: media.size.height * _sheetInitial + 12,
             child: PressScale(
-              onTap: _gpsDenied ? () {} : _goToGps,
-              child: Opacity(
-                opacity: _gpsDenied ? 0.4 : 1,
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: KimchiColors.surface,
-                    shape: BoxShape.circle,
-                    boxShadow: KimchiShadows.card,
-                  ),
-                  child: _gpsBusy
-                      ? const Padding(
-                          padding: EdgeInsets.all(12),
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(
-                          LucideIcons.locateFixed,
-                          color: KimchiColors.primary,
-                        ),
+              onTap: _locating ? () {} : _locateMe,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: KimchiColors.surface,
+                  borderRadius: BorderRadius.circular(999),
+                  boxShadow: KimchiShadows.card,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _locating
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(
+                            LucideIcons.locateFixed,
+                            size: 18,
+                            color: KimchiColors.primary,
+                          ),
+                    const SizedBox(width: 8),
+                    Text(
+                      t('client.location.myPosition'),
+                      style: KimchiTheme.body.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: KimchiColors.primary,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
 
-          // 7. Sheet repères.
+          // 8. Sheet repères.
           DraggableScrollableSheet(
             initialChildSize: _sheetInitial,
             minChildSize: _sheetMin,
@@ -450,14 +624,6 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
                           ),
                         ),
                     const SizedBox(height: 16),
-                    if (_gpsDenied)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          t('client.location.gpsDenied'),
-                          style: KimchiTheme.caption,
-                        ),
-                      ),
                     KimchiConfirmField(
                       controller: _landmarkController,
                       hint: t('client.address.add_landmark'),

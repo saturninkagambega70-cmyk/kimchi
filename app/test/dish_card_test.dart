@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kimchi_client/core/theme/kimchi_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
+import 'package:kimchi_client/core/theme/app_theme.dart';
 import 'package:kimchi_client/widgets/dish_card.dart';
 import 'package:kimchi_client/widgets/favorite_button.dart';
 
@@ -35,6 +36,7 @@ DishCard _card({
   String? rating,
   VoidCallback? onTap,
   VoidCallback? onQuickAdd,
+  bool available = true,
 }) => DishCard(
   photoAsset: null, // pas d'asset en test -> placeholder honnete
   title: 'Riz gras poulet',
@@ -44,6 +46,7 @@ DishCard _card({
   rating: rating,
   onTap: onTap ?? () {},
   onQuickAdd: onQuickAdd,
+  available: available,
 );
 
 void main() {
@@ -73,6 +76,31 @@ void main() {
     final harness = await _pumpCard(tester, _card(rating: '4.8'));
     expect(tester.takeException(), isNull);
     expect(find.text('4.8'), findsOneWidget);
+    await harness.dispose();
+  });
+
+  testWidgets('plat épuisé : badge contrasté et aucun ajout rapide', (
+    tester,
+  ) async {
+    var quickAdds = 0;
+    final harness = await _pumpCard(
+      tester,
+      _card(
+        dishId: 'item_awa_brochettes',
+        available: false,
+        onQuickAdd: () => quickAdds++,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text(t('client.item.unavailable')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text(t('client.item.unavailable'))).style?.color,
+      KimchiColors.closedChipFg,
+    );
+    expect(find.byIcon(LucideIcons.plus), findsNothing);
+    await tester.tap(find.byType(DishCard));
+    await tester.pump();
+    expect(quickAdds, 0);
     await harness.dispose();
   });
 

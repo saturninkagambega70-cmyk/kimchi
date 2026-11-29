@@ -18,7 +18,7 @@ class OrderStatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final done = status == OrderStatus.delivered;
-    final active = status != OrderStatus.declined && !done;
+    final active = status.fundsHeld && !done;
     final color = done
         ? KimchiColors.success
         : active

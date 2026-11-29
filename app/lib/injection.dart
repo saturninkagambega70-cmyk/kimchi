@@ -3,6 +3,8 @@ import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/shell_cubit.dart';
+import 'core/location/geolocator_location_service.dart';
+import 'core/location/location_service.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_storage.dart';
 import 'features/account/data/address_local_storage.dart';
@@ -19,6 +21,7 @@ import 'features/auth/data/auth_remote_data_source.dart';
 import 'features/auth/data/auth_repository_impl.dart';
 import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_state.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/catalog/data/catalog_cache.dart';
 import 'features/catalog/data/catalog_remote_data_source.dart';
@@ -72,6 +75,7 @@ Future<void> configureDependencies({
   CatalogCache? catalogCache,
   CartStorage? cartStorage,
   OrdersRepository? ordersRepository,
+  LocationService? locationService,
 }) async {
   if (sl.isRegistered<AuthRepository>()) return;
 
@@ -94,6 +98,9 @@ Future<void> configureDependencies({
     ..registerLazySingleton<ApiClient>(() => api)
     ..registerLazySingleton<CatalogCache>(() => cache)
     ..registerLazySingleton<CartStorage>(() => cart)
+    ..registerLazySingleton<LocationService>(
+      () => locationService ?? const GeolocatorLocationService(),
+    )
     ..registerLazySingleton<OnboardingStorage>(() => onboarding)
     ..registerLazySingleton<FavoritesLocalStorage>(() => favoritesLocal)
     ..registerLazySingleton<AddressLocalStorage>(() => addressesLocal)
@@ -215,7 +222,17 @@ Future<void> configureDependencies({
       () => CheckoutBloc(repository: sl<OrdersRepository>()),
     )
     ..registerFactory<OrdersBloc>(
-      () => OrdersBloc(repository: sl<OrdersRepository>()),
+      () => OrdersBloc(
+        repository: sl<OrdersRepository>(),
+        // Un invité ne doit jamais déclencher GET /orders (401 garanti).
+        // Pendant la restauration (`unknown`) on laisse le refresh tenter :
+        // le token persisté peut encore être valide.
+        isAuthenticated: () {
+          final status = sl<AuthBloc>().state.status;
+          return status != AuthStatus.guest && status != AuthStatus.failure;
+        },
+        onSessionExpired: () => sl<AuthBloc>().add(const AuthSessionExpired()),
+      ),
     )
     ..registerFactory<OrderDetailBloc>(
       () => OrderDetailBloc(repository: sl<OrdersRepository>()),

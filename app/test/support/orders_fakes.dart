@@ -2,14 +2,16 @@ import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/features/orders/domain/entities/order.dart';
 import 'package:kimchi_client/features/orders/domain/repositories/orders_repository.dart';
 
+import 'api_json_fakes.dart' as api;
+
 final testPlacedOrder = Order(
   id: 'order_1',
   orderNumber: 'KH-20261129-0001-123',
-  restaurantId: 'rest_chez_awa',
+  restaurantId: api.apiRestaurantId,
   restaurantName: 'Chez Awa',
   items: const [
     OrderItem(
-      menuItemId: 'item_awa_riz_gras',
+      menuItemId: api.apiMenuItemId,
       name: 'Riz gras',
       qty: 2,
       unitPriceXof: 2500,
@@ -31,11 +33,11 @@ final testPlacedOrder = Order(
 final testDeliveredOrder = Order(
   id: 'order_2',
   orderNumber: 'KH-20261128-0002-456',
-  restaurantId: 'rest_chez_awa',
+  restaurantId: api.apiRestaurantId,
   restaurantName: 'Chez Awa',
   items: const [
     OrderItem(
-      menuItemId: 'item_awa_riz_gras',
+      menuItemId: api.apiMenuItemId,
       name: 'Riz gras',
       qty: 1,
       unitPriceXof: 2500,
@@ -100,7 +102,7 @@ class StubOrdersRepository implements OrdersRepository {
         restaurantId: input.restaurantId,
         items: [
           OrderItem(
-            menuItemId: item?.menuItemId ?? 'item_awa_riz_gras',
+            menuItemId: item?.menuItemId ?? api.apiMenuItemId,
             name: 'Riz gras',
             qty: item?.qty ?? 1,
             unitPriceXof: 2500,

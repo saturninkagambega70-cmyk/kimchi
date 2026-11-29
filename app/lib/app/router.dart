@@ -13,29 +13,22 @@ import '../features/admin/presentation/screens/admin_screen.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
-import '../features/catalog/presentation/bloc/catalog_bloc.dart';
-import '../features/catalog/presentation/bloc/catalog_event.dart';
 import '../features/catalog/presentation/bloc/search_bloc.dart';
 import '../features/catalog/presentation/bloc/search_event.dart';
 import '../features/categories/category_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/home/home_screen.dart';
-import '../features/item/item_screen.dart';
 import '../features/onboarding/onboarding_flow.dart';
 import '../features/onboarding/presentation/bloc/onboarding_cubit.dart';
 import '../features/account/account_screen.dart';
-import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
-import '../features/orders/presentation/bloc/order_detail_bloc.dart';
 import '../features/orders/presentation/bloc/orders_bloc.dart';
 import '../features/search/search_screen.dart';
-import '../features/restaurant/presentation/bloc/item_bloc.dart';
-import '../features/restaurant/presentation/bloc/restaurant_bloc.dart';
 import '../features/restaurant_space/presentation/bloc/restaurant_space_bloc.dart';
 import '../features/restaurant_space/presentation/screens/restaurant_space_screen.dart';
-import '../features/restaurant/restaurant_screen.dart';
 import '../injection.dart';
 import 'client_shell.dart';
+import 'detail_pages.dart';
 import 'shell_cubit.dart';
 
 /// Router go_router de Kimchi : 5 onglets persistants (StatefulShellRoute),
@@ -95,7 +88,16 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
     }
     final location = state.matchedLocation;
     final guestOnly = location == '/login' || location == '/register';
-    if (guestOnly && auth.isAuthenticated) return '/home';
+    if (guestOnly && auth.isAuthenticated) {
+      // Retour explicite demandé par l'écran appelant (/orders, /account,
+      // checkout) : on ne renvoie pas systématiquement vers /home.
+      final rawFrom = state.uri.queryParameters['from'];
+      if (rawFrom != null && rawFrom.isNotEmpty) {
+        final from = Uri.decodeComponent(rawFrom);
+        if (from.startsWith('/') && !from.startsWith('//')) return from;
+      }
+      return '/home';
+    }
 
     final extra = state.extra;
     final protected = extra is Map && extra['requiresAuth'] == true;
@@ -128,13 +130,8 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
   List<GoRoute> detailRoutes() => [
     GoRoute(
       path: 'restaurants/:id',
-      builder: (context, state) {
-        final id = state.pathParameters['id'] ?? '';
-        return BlocProvider<RestaurantBloc>(
-          create: (_) => sl<RestaurantBloc>()..add(RestaurantOpened(id)),
-          child: RestaurantScreen(restaurantId: id),
-        );
-      },
+      builder: (context, state) =>
+          restaurantPage(state.pathParameters['id'] ?? ''),
     ),
     GoRoute(
       path: 'categories/:slug',
@@ -143,13 +140,8 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
     ),
     GoRoute(
       path: 'orders/:id',
-      builder: (context, state) {
-        final id = state.pathParameters['id'] ?? '';
-        return BlocProvider<OrderDetailBloc>(
-          create: (_) => sl<OrderDetailBloc>()..add(OrderDetailOpened(id)),
-          child: OrderDetailScreen(orderId: id),
-        );
-      },
+      builder: (context, state) =>
+          orderDetailPage(state.pathParameters['id'] ?? ''),
     ),
   ];
 
@@ -210,11 +202,10 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
           final fromRestaurant =
               state.uri.queryParameters['fromRestaurant'] == '1';
           return takeover(
-            BlocProvider<ItemBloc>(
-              create: (_) =>
-                  sl<ItemBloc>()
-                    ..add(ItemOpened(id, restaurantId: restaurantId)),
-              child: ItemScreen(itemId: id, fromRestaurant: fromRestaurant),
+            itemPage(
+              id,
+              restaurantId: restaurantId,
+              fromRestaurant: fromRestaurant,
             ),
           );
         },
@@ -233,10 +224,13 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
                     final zoneId = onboarding.state.zoneId;
                     switch (i) {
                       case 0:
-                        return BlocProvider<CatalogBloc>(
+                        // Le rail « Commander à nouveau » lit l'historique
+                        // réel : HomeScreen a besoin de son OrdersBloc.
+                        // CatalogBloc est fourni par KimchiApp (racine) :
+                        // un seul état partagé par tous les onglets.
+                        return BlocProvider<OrdersBloc>(
                           create: (_) =>
-                              sl<CatalogBloc>()
-                                ..add(CatalogStarted(zoneId: zoneId)),
+                              sl<OrdersBloc>()..add(const OrdersStarted()),
                           child: const HomeScreen(),
                         );
                       case 1:

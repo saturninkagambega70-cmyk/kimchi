@@ -11,8 +11,11 @@ import 'core/theme/app_theme.dart';
 import 'features/account/presentation/bloc/account_bloc.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/auth/presentation/widgets/phone_verification_observer.dart';
 import 'features/account/presentation/bloc/account_event.dart';
 import 'features/cart/presentation/bloc/cart_cubit.dart';
+import 'features/catalog/presentation/bloc/catalog_bloc.dart';
+import 'features/catalog/presentation/bloc/catalog_event.dart';
 import 'features/checkout/presentation/bloc/delivery_cubit.dart';
 import 'features/favorites/presentation/bloc/favorites_bloc.dart';
 import 'features/onboarding/presentation/bloc/onboarding_cubit.dart';
@@ -85,25 +88,34 @@ class KimchiApp extends StatelessWidget {
         BlocProvider.value(value: sl<FavoritesBloc>()),
         BlocProvider.value(value: sl<AccountBloc>()),
         BlocProvider.value(value: sl<ReviewCubit>()),
+        // CatalogBloc vit au-dessus du routeur : il est partagé par les cinq
+        // onglets et par les routes takeover (InfoStep), sans être recréé à
+        // chaque changement d'onglet. La zone est lue une seule fois ici.
+        BlocProvider<CatalogBloc>(
+          create: (_) => sl<CatalogBloc>()
+            ..add(CatalogStarted(zoneId: sl<OnboardingCubit>().state.zoneId)),
+        ),
         BlocProvider<CheckoutBloc>(create: (_) => sl<CheckoutBloc>()),
       ],
-      child: MaterialApp.router(
-        title: 'Kimchi',
-        debugShowCheckedModeBanner: false,
-        theme: KimchiTheme.light(),
-        scrollBehavior: const KimchiScrollBehavior(),
-        routerConfig: router,
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          final scale = mq.textScaler.clamp(
-            minScaleFactor: 0.85,
-            maxScaleFactor: 1.35,
-          );
-          return MediaQuery(
-            data: mq.copyWith(textScaler: scale),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
+      child: PhoneVerificationObserver(
+        child: MaterialApp.router(
+          title: 'Kimchi',
+          debugShowCheckedModeBanner: false,
+          theme: KimchiTheme.light(),
+          scrollBehavior: const KimchiScrollBehavior(),
+          routerConfig: router,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            final scale = mq.textScaler.clamp(
+              minScaleFactor: 0.85,
+              maxScaleFactor: 1.35,
+            );
+            return MediaQuery(
+              data: mq.copyWith(textScaler: scale),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+        ),
       ),
     );
   }

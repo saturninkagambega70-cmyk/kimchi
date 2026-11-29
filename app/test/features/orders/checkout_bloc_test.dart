@@ -4,11 +4,12 @@ import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/features/orders/domain/entities/order.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/checkout_bloc.dart';
 
+import '../../support/api_json_fakes.dart' as api;
 import '../../support/orders_fakes.dart';
 
 const _draft = CreateOrderInput(
-  restaurantId: 'rest_chez_awa',
-  items: [CreateOrderItem(menuItemId: 'item_awa_riz_gras', qty: 2)],
+  restaurantId: api.apiRestaurantId,
+  items: [CreateOrderItem(menuItemId: api.apiMenuItemId, qty: 2)],
   fulfillmentMode: FulfillmentMode.delivery,
   paymentMethod: PaymentMethod.mobileMoney,
   address: 'Portail rouge',
@@ -138,8 +139,10 @@ void main() {
       const CheckoutSubmittedAll([
         _draft,
         CreateOrderInput(
-          restaurantId: 'rest_le_baobab',
-          items: [CreateOrderItem(menuItemId: 'item_baobab_jus', qty: 1)],
+          restaurantId: api.apiSecondRestaurantId,
+          items: [
+            CreateOrderItem(menuItemId: '6650c1b2c3d4e5f60718293d', qty: 1),
+          ],
           fulfillmentMode: FulfillmentMode.pickup,
           paymentMethod: PaymentMethod.cash,
         ),
@@ -172,8 +175,8 @@ void main() {
       bloc.add(
         const CheckoutStarted(
           CreateOrderInput(
-            restaurantId: 'rest_chez_awa',
-            items: [CreateOrderItem(menuItemId: 'item_awa_riz_gras', qty: 1)],
+            restaurantId: api.apiRestaurantId,
+            items: [CreateOrderItem(menuItemId: api.apiMenuItemId, qty: 1)],
             fulfillmentMode: FulfillmentMode.delivery,
             paymentMethod: PaymentMethod.cash,
           ),

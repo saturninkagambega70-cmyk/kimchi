@@ -383,7 +383,11 @@ class _SearchItemTile extends StatelessWidget {
         children: [
           Expanded(
             child: PressScale(
-              onTap: () => openItemPage(context, item.id),
+              onTap: () => openItemPage(
+                context,
+                item.id,
+                restaurantId: item.restaurantId,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

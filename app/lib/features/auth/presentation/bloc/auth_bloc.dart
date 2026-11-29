@@ -17,6 +17,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthRegisterSubmitted>(_onRegister);
     on<AuthSessionRefreshed>(_onRefreshed);
     on<AuthLoggedOut>(_onLogout);
+    on<AuthSessionExpired>(_onSessionExpired);
   }
 
   final AuthRepository _repository;
@@ -87,5 +88,20 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     // on passe en invité même si la révocation distante échoue.
     await _repository.logout();
     emit(const AuthState.guest());
+  }
+
+  Future<void> _onSessionExpired(
+    AuthSessionExpired event,
+    Emitter<AuthState> emit,
+  ) async {
+    // Même garantie que le logout, mais sans dépendre d'un appel réseau :
+    // une session expirée doit TOUJOURS finir en invité, sinon le guard du
+    // routeur renvoie l'utilisateur de /login vers l'écran qui a échoué.
+    try {
+      await _repository.logout();
+    } on Object {
+      // Stockage indisponible : l'état mémoire reste la source de vérité.
+    }
+    if (!emit.isDone) emit(const AuthState.guest());
   }
 }

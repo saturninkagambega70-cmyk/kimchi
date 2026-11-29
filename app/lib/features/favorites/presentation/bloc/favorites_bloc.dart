@@ -40,6 +40,7 @@ final class FavoritesState extends Equatable {
     this.dishIds = const <String>{},
     this.failure,
     this.pendingKeys = const <String>{},
+    this.failedKey,
   });
 
   final FavoritesStatus status;
@@ -47,6 +48,10 @@ final class FavoritesState extends Equatable {
   final Set<String> dishIds;
   final Failure? failure;
   final Set<String> pendingKeys;
+
+  /// Clé du dernier toggle refusé : les boutons cœur l'écoutent pour afficher
+  /// un SnackBar au bon endroit (et seulement pour leur propre cible).
+  final String? failedKey;
 
   bool isRestaurantFavorite(String id) => restaurantIds.contains(id);
 
@@ -61,6 +66,8 @@ final class FavoritesState extends Equatable {
     Failure? failure,
     bool clearFailure = false,
     Set<String>? pendingKeys,
+    String? failedKey,
+    bool clearFailedKey = false,
   }) {
     return FavoritesState(
       status: status ?? this.status,
@@ -68,6 +75,7 @@ final class FavoritesState extends Equatable {
       dishIds: dishIds ?? this.dishIds,
       failure: clearFailure ? null : failure ?? this.failure,
       pendingKeys: pendingKeys ?? this.pendingKeys,
+      failedKey: clearFailedKey ? null : failedKey ?? this.failedKey,
     );
   }
 
@@ -78,6 +86,7 @@ final class FavoritesState extends Equatable {
     dishIds,
     failure,
     pendingKeys,
+    failedKey,
   ];
 }
 
@@ -167,6 +176,7 @@ class FavoritesBloc extends Bloc<FavoritesEvent, FavoritesState> {
         restaurantIds: restaurants,
         dishIds: dishes,
         pendingKeys: <String>{...before.pendingKeys, key},
+        clearFailedKey: true,
       ),
     );
 
@@ -215,6 +225,7 @@ class FavoritesBloc extends Bloc<FavoritesEvent, FavoritesState> {
           dishIds: Set<String>.from(before.dishIds),
           pendingKeys: <String>{...before.pendingKeys}..remove(key),
           failure: failure,
+          failedKey: key,
         ),
       );
       return;
@@ -231,6 +242,7 @@ class FavoritesBloc extends Bloc<FavoritesEvent, FavoritesState> {
         dishIds: syncedDishes,
         clearFailure: true,
         pendingKeys: <String>{...current.pendingKeys}..remove(key),
+        clearFailedKey: true,
       ),
     );
   }

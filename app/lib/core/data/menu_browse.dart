@@ -82,21 +82,23 @@ String classifyMenuSubCategory(
       lower.contains('pate')) {
     return 'Pizza & Pâtes';
   }
+  // Le nom fait foi : une catégorie « Grillades » contient aussi du tô.
+  // Seules les mentions explicites de grillade classent ici.
   if (lower.contains('brochette') ||
-      catLower.contains('grill') ||
+      lower.contains('grill') ||
       lower.contains('brais')) {
     return 'Grillades';
   }
   if (lower.contains('soupe')) return 'Soupes';
+  if (lower.contains('alloco') ||
+      lower.contains('frite') ||
+      lower.contains('accompagnement')) {
+    return 'Fritures & Accompagnements';
+  }
   if (lower.contains('salade') ||
       lower.contains('végé') ||
       lower.contains('vege')) {
     return 'Salades & Végétarien';
-  }
-  if (lower.contains('frite') ||
-      lower.contains('alloco') ||
-      lower.contains('accompagnement')) {
-    return 'Fritures & Accompagnements';
   }
   if (catLower.contains('plat') ||
       lower.contains('tô') ||
@@ -159,7 +161,12 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
     final filtered = allItems.where((item) {
       final cat = _categoryNameOf(item).toLowerCase();
       final n = item.name.toLowerCase();
+      // On filtre par catégorie, pas seulement par nom : « Baguette
+      // tradition » n'a pas le mot « pain » mais reste de la boulangerie.
       return cat != 'boissons' &&
+          !cat.contains('boulangerie') &&
+          !cat.contains('dessert') &&
+          !n.contains('baguette') &&
           !n.contains('bissap') &&
           !n.contains('gingembre') &&
           !n.contains('croissant') &&

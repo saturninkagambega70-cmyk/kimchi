@@ -4,6 +4,7 @@ import '../../core/theme/kimchi_icons.dart';
 
 import '../catalog/presentation/catalog_ui.dart';
 import '../restaurant/presentation/bloc/item_bloc.dart';
+import '../../core/error/errors.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
 import '../../app/navigation.dart';
@@ -23,10 +24,12 @@ class ItemScreen extends StatefulWidget {
   const ItemScreen({
     super.key,
     required this.itemId,
+    this.restaurantId,
     this.fromRestaurant = false,
   });
 
   final String itemId;
+  final String? restaurantId;
   final bool fromRestaurant;
 
   @override
@@ -71,15 +74,22 @@ class _ItemScreenState extends State<ItemScreen> {
       );
     }
     if (blocState.status == ItemStatus.failure || blocState.detail == null) {
+      final failure = blocState.failure;
+      final notFound = failure is ServerFailure && failure.statusCode == 404;
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
         body: Center(
           child: EmptyState(
             icon: LucideIcons.utensilsCrossed,
-            title: t('client.detail.notFound'),
+            // Un plat introuvable n'est pas un restaurant introuvable : le
+            // message suit la vraie cause du bloc.
+            title: notFound
+                ? t('client.item.notFound')
+                : t('auth.errors.server'),
             action: TextButton(
-              onPressed: () =>
-                  context.read<ItemBloc>().add(ItemOpened(widget.itemId)),
+              onPressed: () => context.read<ItemBloc>().add(
+                ItemOpened(widget.itemId, restaurantId: widget.restaurantId),
+              ),
               child: Text(
                 t('auth.retry'),
                 style: const TextStyle(

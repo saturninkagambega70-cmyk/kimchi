@@ -15,6 +15,7 @@ import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/dish_list_item.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/favorite_button.dart';
 import '../../widgets/press_scale.dart';
 
 /// Fiche restaurant — portage de `restaurants/[id]/page.tsx` + `menu-tabs.tsx` :
@@ -142,6 +143,16 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                     onTap: () => Navigator.of(context).maybePop(),
                   ),
                 ),
+                // Favori restaurant : l'ObjectId de la fiche API est envoyé
+                // à POST /favorites (jamais un id du catalogue de démo).
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: FavoriteButton(
+                    restaurantId: detail.restaurant.id,
+                    variant: FavoriteVariant.filled,
+                  ),
+                ),
               ],
             ),
 
@@ -235,6 +246,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                     _MenuTabs(
                       categories: categories,
                       items: items,
+                      restaurantId: detail.restaurant.id,
                       activeCategoryId: activeCategory,
                       searchQuery: _searchQuery,
                       searchController: _searchController,
@@ -798,6 +810,7 @@ class _MenuTabs extends StatelessWidget {
   const _MenuTabs({
     required this.categories,
     required this.items,
+    required this.restaurantId,
     required this.activeCategoryId,
     required this.searchQuery,
     required this.searchController,
@@ -807,6 +820,7 @@ class _MenuTabs extends StatelessWidget {
 
   final List<MenuCategoryModel> categories;
   final List<MenuItemModel> items;
+  final String restaurantId;
   final String? activeCategoryId;
   final String searchQuery;
   final TextEditingController searchController;
@@ -909,7 +923,11 @@ class _MenuTabs extends StatelessWidget {
 
         // Cartes plats.
         for (final item in shown)
-          DishListItem(item: item, fromRestaurant: true),
+          DishListItem(
+            item: item,
+            restaurantId: restaurantId,
+            fromRestaurant: true,
+          ),
 
         if (shown.isEmpty)
           Padding(

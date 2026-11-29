@@ -28,6 +28,7 @@ class DishCard extends StatelessWidget {
     this.dishId,
     this.onQuickAdd,
     this.rating,
+    this.available = true,
     this.width = 280,
   });
 
@@ -60,6 +61,9 @@ class DishCard extends StatelessWidget {
 
   /// Ajout rapide au panier (bouton +). Null -> pas de bouton.
   final VoidCallback? onQuickAdd;
+
+  /// Un plat indisponible garde son prix mais porte un badge « Épuisé » lisible.
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
@@ -149,6 +153,24 @@ class DishCard extends StatelessWidget {
                                   style: KimchiTheme.priceSmall,
                                 ),
                               ),
+                              if (!available)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: KimchiColors.closedChipBg,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    t('client.item.unavailable'),
+                                    style: KimchiTheme.badge.copyWith(
+                                      fontSize: 10,
+                                      color: KimchiColors.closedChipFg,
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ],
@@ -166,7 +188,7 @@ class DishCard extends StatelessWidget {
                             )
                           else
                             const SizedBox(width: 28, height: 28),
-                          if (onQuickAdd != null)
+                          if (onQuickAdd != null && available)
                             AddToCartButton.icon(onTap: onQuickAdd!)
                           else
                             const SizedBox(width: 28, height: 28),

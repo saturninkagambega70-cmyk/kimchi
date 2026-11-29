@@ -89,6 +89,56 @@ void main() {
     ),
   );
 
+  blocTest<OrdersBloc, OrdersState>(
+    'invité : aucun GET /orders, état signInRequired sans loading',
+    build: () => OrdersBloc(
+      repository: StubOrdersRepository(),
+      pollInterval: const Duration(minutes: 10),
+      isAuthenticated: () => false,
+    ),
+    act: (bloc) => bloc.add(const OrdersStarted()),
+    expect: () => [
+      isA<OrdersState>().having(
+        (s) => s.status,
+        'status',
+        OrdersStatus.signInRequired,
+      ),
+    ],
+    verify: (bloc) =>
+        expect((bloc.repository as StubOrdersRepository).listCalls, 0),
+  );
+
+  test(
+    '401 : AuthFailure → signInRequired + sync AuthBloc (pas de retry)',
+    () async {
+      var expiredCallbacks = 0;
+      final bloc = OrdersBloc(
+        repository: StubOrdersRepository(
+          listFailure: const AuthFailure(
+            'unauthorized',
+            code: 'unauthorized',
+            statusCode: 401,
+          ),
+        ),
+        pollInterval: const Duration(minutes: 10),
+        onSessionExpired: () => expiredCallbacks++,
+      );
+      addTearDown(bloc.close);
+      final states = <OrdersState>[];
+      final sub = bloc.stream.listen(states.add);
+      addTearDown(sub.cancel);
+      bloc.add(const OrdersStarted());
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+
+      expect(states.map((s) => s.status), [
+        OrdersStatus.loading,
+        OrdersStatus.signInRequired,
+      ]);
+      expect(states.last.failure, isA<AuthFailure>());
+      expect(expiredCallbacks, 1);
+    },
+  );
+
   test('close() annule le timer de polling', () async {
     final repo = StubOrdersRepository();
     final bloc = OrdersBloc(

@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
 
-import '../../app/client_shell.dart';
+import '../../app/detail_pages.dart';
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
 import '../../app/shell_cubit.dart';
@@ -14,22 +14,22 @@ import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
+import '../../features/catalog/presentation/bloc/catalog_bloc.dart';
+import '../../features/catalog/presentation/bloc/catalog_state.dart';
+import '../../features/catalog/presentation/catalog_ui.dart';
 import '../../widgets/press_scale.dart';
 import '../auth/domain/entities/auth_session.dart';
 import '../auth/presentation/bloc/auth_bloc.dart';
 import '../favorites/presentation/bloc/favorites_bloc.dart';
-import '../orders/order_detail_screen.dart';
 import '../orders/widgets/order_views.dart';
 import '../orders/domain/entities/order.dart';
 import '../orders/presentation/bloc/orders_bloc.dart';
 import '../orders/presentation/order_view_adapters.dart';
-import '../restaurant/restaurant_screen.dart';
 import 'help_screen.dart';
 import 'partner_signup_screen.dart';
 import 'presentation/bloc/account_bloc.dart';
 import 'presentation/bloc/account_event.dart';
 import 'presentation/screens/addresses_screen.dart';
-import '../onboarding/onboarding_flow.dart';
 
 /// Compte/Profil — portage de `account/page.tsx` : identite, favoris, historique,
 /// adresses, paiement, langue, reglages. Invite d'abord (BR-09).
@@ -52,11 +52,31 @@ class AccountScreen extends StatelessWidget {
       if (shell.state != index) openTab(context, index);
     }
 
-    final favoriteRestaurants = Catalog.restaurants
-        .where((r) => favorites.isRestaurantFavorite(r.id))
+    var catalog = const CatalogState();
+    try {
+      catalog = context.watch<CatalogBloc>().state;
+    } catch (_) {
+      // Tests/widgets historiques sans CatalogBloc : fallback catalogue legacy.
+    }
+    final restaurantsById = <String, RestaurantModel>{
+      for (final r in restaurantsToUi(
+        catalog.restaurants,
+        zones: catalog.zones,
+      ))
+        r.id: r,
+      for (final r in Catalog.restaurants) r.id: r,
+    };
+    final dishesById = <String, MenuItemModel>{
+      for (final item in catalog.items.map(itemToUi)) item.id: item,
+      for (final item in Catalog.items) item.id: item,
+    };
+    final favoriteRestaurants = favorites.restaurantIds
+        .map((id) => restaurantsById[id])
+        .whereType<RestaurantModel>()
         .toList();
-    final favoriteDishes = Catalog.items
-        .where((i) => favorites.isDishFavorite(i.id))
+    final favoriteDishes = favorites.dishIds
+        .map((id) => dishesById[id])
+        .whereType<MenuItemModel>()
         .toList();
     final favCount = favoriteRestaurants.length + favoriteDishes.length;
     final recentOrders = ordersState.orders.take(3).toList();
@@ -153,10 +173,8 @@ class AccountScreen extends StatelessWidget {
                   child: _SimpleRow(
                     title: restaurant.name,
                     photo: restaurant.photos.firstOrNull,
-                    onTap: () => pushInShell(
-                      context,
-                      RestaurantScreen(restaurantId: restaurant.id),
-                    ),
+                    onTap: () =>
+                        pushInShell(context, restaurantPage(restaurant.id)),
                   ),
                 ),
               for (final dish in previewDishes)
@@ -189,10 +207,8 @@ class AccountScreen extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: PressScale(
-                    onTap: () => pushInShell(
-                      context,
-                      OrderDetailScreen(orderId: order.id),
-                    ),
+                    onTap: () =>
+                        pushInShell(context, orderDetailPage(order.id)),
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -305,7 +321,7 @@ class AccountScreen extends StatelessWidget {
             if (isGuest) ...[
               const SizedBox(height: 16),
               PressScale(
-                onTap: () => _openOnboarding(context),
+                onTap: () => openLogin(context, from: '/account'),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -446,14 +462,6 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
-void _openOnboarding(BuildContext context) {
-  Navigator.of(context, rootNavigator: true).push<void>(
-    MaterialPageRoute<void>(
-      builder: (_) => const MaxWidth430(child: OnboardingFlow()),
-    ),
-  );
-}
-
 class _GuestCard extends StatelessWidget {
   const _GuestCard();
 
@@ -497,7 +505,7 @@ class _GuestCard extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           PressScale(
-            onTap: () => _openOnboarding(context),
+            onTap: () => openLogin(context, from: '/account'),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
@@ -617,7 +625,7 @@ class _ProfileCardState extends State<_ProfileCard> {
                       ),
                     ),
                     Text(
-                      masked ?? t('account.phoneLabel'),
+                      masked ?? t('account.phoneUnverified'),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,

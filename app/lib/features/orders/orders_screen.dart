@@ -2,21 +2,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 
-import '../../core/data/catalog.dart';
+import '../../core/error/errors.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
+import '../../app/detail_pages.dart';
+import '../../app/navigation.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import '../auth/presentation/bloc/auth_state.dart';
+import '../catalog/domain/entities/catalog_entities.dart';
+import '../catalog/presentation/bloc/catalog_bloc.dart';
+import '../catalog/presentation/catalog_ui.dart';
 import '../checkout/presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/ids.dart';
 import '../../core/utils/money.dart';
-import '../../injection.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/stagger.dart';
 import '../cart/cart.dart';
 import '../cart/cart_editor.dart';
-import 'order_detail_screen.dart';
+import 'domain/entities/order.dart';
 import 'presentation/bloc/orders_bloc.dart';
-import 'presentation/bloc/order_detail_bloc.dart';
 import 'presentation/order_view_adapters.dart';
 import 'widgets/order_views.dart';
 
@@ -40,6 +46,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
     final orders = ordersState.orders;
     final cart = context.watch<CartCubit>().state;
     final hasCart = cart.isNotEmpty;
+    final authState = context.watch<AuthBloc>().state;
+    // Provider optionnel : l'historique reste montable en test isolé.
+    final apiRestaurants =
+        context.watch<CatalogBloc?>()?.state.restaurants ??
+        const <Restaurant>[];
+    // Un invité (ou un 401 sur GET /orders) n'est PAS une panne serveur :
+    // on n'affiche ni « service indisponible », ni bouton retry voué à l'échec.
+    final needsSignIn =
+        authState.status == AuthStatus.guest ||
+        ordersState.status == OrdersStatus.signInRequired ||
+        ordersState.failure is AuthFailure;
+
+    if (needsSignIn && !hasCart) {
+      return SafeArea(
+        top: true,
+        bottom: false,
+        child: Center(
+          child: SingleChildScrollView(
+            padding: KimchiLayout.pagePadding(context),
+            child: const _SignInCard(),
+          ),
+        ),
+      );
+    }
 
     // État vide seulement après une réponse serveur vide : pendant le
     // chargement et en échec, on affiche plutôt loading / erreur + retry (F7).
@@ -91,7 +121,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ],
 
             // ── Historique ─────────────────────────────────────────────────
-            if (ordersState.status == OrdersStatus.loading && orders.isEmpty)
+            if (needsSignIn)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8),
+                child: _SignInCard(),
+              )
+            else if (ordersState.status == OrdersStatus.loading &&
+                orders.isEmpty)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 32),
                 child: Center(
@@ -131,16 +167,8 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: PressScale(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => BlocProvider<OrderDetailBloc>(
-                            create: (_) =>
-                                sl<OrderDetailBloc>()
-                                  ..add(OrderDetailOpened(order.id)),
-                            child: OrderDetailScreen(orderId: order.id),
-                          ),
-                        ),
-                      ),
+                      onTap: () =>
+                          pushInShell(context, orderDetailPage(order.id)),
                       child: Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
@@ -156,7 +184,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               children: [
                                 Expanded(
                                   child: Text(
-                                    order.restaurantName,
+                                    orderRestaurantName(order, apiRestaurants),
                                     style: KimchiTheme.body.copyWith(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -174,7 +202,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${_fmt(order.placedAt)} · ${t('client.orders.held')}',
+                              order.status.fundsHeld
+                                  ? '${_fmt(order.placedAt)} · ${t('client.orders.held')}'
+                                  : _fmt(order.placedAt),
+                              style: KimchiTheme.caption,
+                            ),
+                            Text(
+                              t('client.orders.reference', {
+                                'ref': shortOrderReference(
+                                  order.id,
+                                  orderNumber: order.orderNumber,
+                                ),
+                              }),
                               style: KimchiTheme.caption,
                             ),
                             const SizedBox(height: 10),
@@ -184,40 +223,44 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               '${t('client.orders.food')} ${formatXof(order.subtotalXof)} · ${t('client.orders.fee')} ${formatXof(order.deliveryFeeXof)}',
                               style: KimchiTheme.caption,
                             ),
-                            const SizedBox(height: 12),
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: KimchiColors.success.withValues(
-                                  alpha: 0.10,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  KimchiRadius.lg,
-                                ),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const Icon(
-                                    LucideIcons.shieldCheck,
-                                    size: 14,
-                                    color: KimchiColors.success,
+                            // Annulée/refusée : aucun fonds détenu, aucun
+                            // bandeau vert « Montant sécurisé » (F7/honnêteté).
+                            if (order.status.fundsHeld) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: KimchiColors.success.withValues(
+                                    alpha: 0.10,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      t('client.orders.escrow', {
-                                        'total': formatXof(order.totalXof),
-                                      }),
-                                      style: KimchiTheme.caption.copyWith(
-                                        fontWeight: FontWeight.w500,
-                                        color: KimchiColors.success,
+                                  borderRadius: BorderRadius.circular(
+                                    KimchiRadius.lg,
+                                  ),
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Icon(
+                                      LucideIcons.shieldCheck,
+                                      size: 14,
+                                      color: KimchiColors.success,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        t('client.orders.escrow', {
+                                          'total': formatXof(order.totalXof),
+                                        }),
+                                        style: KimchiTheme.caption.copyWith(
+                                          fontWeight: FontWeight.w500,
+                                          color: KimchiColors.success,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
                       ),
@@ -422,12 +465,17 @@ class _RecapGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final delivery = context.watch<DeliveryCubit>().state;
     final cart = context.watch<CartCubit>().state;
-    final restaurant = Catalog.restaurantById(restaurantId);
+    // Le bloc est optionnel ici : OrdersScreen se monte aussi sans le
+    // provider racine (tests isolés), sans ProviderNotFoundException.
+    final apiRestaurants =
+        context.watch<CatalogBloc?>()?.state.restaurants ??
+        const <Restaurant>[];
+    final restaurant = restaurantUiById(restaurantId, apiRestaurants);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          restaurant?.name ?? '',
+          restaurant?.name ?? t('client.detail.notFound'),
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w600,
@@ -510,6 +558,40 @@ class _RecapGroup extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// État neutre pour un visiteur non connecté (ou une session expirée) : on
+/// invite à se connecter, sans faux message « service indisponible » ni retry.
+class _SignInCard extends StatelessWidget {
+  const _SignInCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return EmptyState(
+      icon: LucideIcons.logIn,
+      title: t('client.orders.signInTitle'),
+      hint: t('client.orders.signInHint'),
+      action: PressScale(
+        onTap: () => openLogin(context, from: '/orders'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          decoration: BoxDecoration(
+            color: KimchiColors.primary,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: KimchiShadows.card,
+          ),
+          child: Text(
+            t('account.signIn'),
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: KimchiColors.ivory,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

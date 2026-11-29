@@ -159,11 +159,15 @@ class OrderDetailScreen extends StatelessWidget {
             CheckpointTimeline(order: order.toLegacyModel()),
             const SizedBox(height: 20),
 
-            SecuredMoney(
-              totalXof: order.totalXof,
-              awaitingCourier: status == OrderStatus.ready,
-            ),
-            const SizedBox(height: 20),
+            // Fonds rendus/détenus : le bandeau vert n'a plus lieu d'être
+            // quand le serveur annule la commande.
+            if (status.fundsHeld) ...[
+              SecuredMoney(
+                totalXof: order.totalXof,
+                awaitingCourier: status == OrderStatus.ready,
+              ),
+              const SizedBox(height: 20),
+            ],
 
             // Contenu de la commande.
             Container(

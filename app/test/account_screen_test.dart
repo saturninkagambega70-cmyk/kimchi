@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/account/account_screen.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
+import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
+import 'package:kimchi_client/features/auth/presentation/screens/register_screen.dart';
 
 import 'support/app_harness.dart';
 
@@ -66,6 +68,25 @@ void main() {
     expect(find.text(t('account.currentLanguage')), findsOneWidget);
     // Invite : pas de déconnexion.
     expect(find.text(t('account.signOut')), findsNothing);
+    await harness.dispose();
+  });
+
+  testWidgets('invite : « Se connecter » ouvre le login, puis inscription', (
+    tester,
+  ) async {
+    final harness = await _pumpAccount(tester);
+    await tester.tap(find.text(t('account.signIn')).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    final registerLink = find.text(
+      '${t('auth.noAccount')} ${t('auth.switchToRegister')}',
+    );
+    expect(registerLink, findsOneWidget);
+
+    await tester.tap(registerLink);
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
     await harness.dispose();
   });
 

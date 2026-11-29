@@ -7,7 +7,10 @@ import '../../checkout/checkout_flow.dart';
 import '../../../core/domain/delivery.dart';
 import '../../../core/domain/phone.dart';
 import '../../../core/i18n/i18n.dart';
+import '../../../core/models/models.dart' show RestaurantModel;
 import '../../cart/cart.dart';
+import '../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../catalog/presentation/catalog_ui.dart';
 import '../presentation/bloc/delivery_cubit.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../widgets/press_scale.dart';
@@ -42,7 +45,8 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
     super.didChangeDependencies();
     if (_bootstrapped) return;
     _bootstrapped = true;
-    final delivery = context.read<DeliveryCubit>().state;
+    final cubit = context.read<DeliveryCubit>();
+    final delivery = cubit.state;
     // Reprend le pin deja confirme et les champs deja saisis, le cas echeant.
     _pin = delivery.pin;
     _decisions = Map.of(delivery.decisions);
@@ -50,6 +54,7 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
     _contactController.text = delivery.contactPhone ?? '';
     _instructionsController.text = delivery.specialInstructions ?? '';
     _promoController.text = delivery.promoCode ?? '';
+    cubit.setActiveRestaurants(_activeRestaurants);
   }
 
   @override
@@ -64,20 +69,41 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
   bool get _contactValid =>
       normalizePhone(_contactController.text.trim()) != null;
 
+  /// Restaurants de la zone active du catalogue (IDs API inclus). Le fallback
+  /// legacy reste disponible pour les écrans isolés sans CatalogBloc.
+  List<RestaurantModel> get _activeRestaurants {
+    final catalog = context.read<CatalogBloc?>();
+    if (catalog == null) return const <RestaurantModel>[];
+    return restaurantsToUi(
+      catalog.state.restaurants,
+      zones: catalog.state.zones,
+    );
+  }
+
   Future<void> _continue() async {
     final cart = context.read<CartCubit>().state;
     final delivery = context.read<DeliveryCubit>();
+    // Le gate doit connaître les ObjectId du panier API avant toute décision.
+    delivery.setActiveRestaurants(_activeRestaurants);
     if (!_contactValid) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t('client.confirm.ctaContact'))));
       return;
     }
-    delivery.setContactPhone(_contactController.text);
-    // Re-vérifie le pin pour CHAQUE groupe (fees via le gate multi-restos).
-    final pin = _pin;
-    final needsPin = cart.restaurantIds.any(
-      (id) => delivery.state.fulfillmentOf(id) == FulfillmentMode.delivery,
+    delivery.setContactPhone(
+      normalizePhone(_contactController.text) ?? _contactController.text.trim(),
     );
-    if (needsPin) {
-      if (pin == null) return;
+    // L'adresse texte est la règle ; le pin ne sert qu'à affiner les frais.
+    delivery.setAddress(
+      _landmarkController.text,
+      restaurantIds: cart.restaurantIds,
+    );
+    final pin = _pin;
+    final needsAddress = delivery.state
+        .restaurantIdsNeedingAddress(cart.restaurantIds)
+        .isNotEmpty;
+    if (needsAddress && pin != null) {
       final decisions = delivery.confirmDeliveryLocation(
         lat: pin.lat,
         lng: pin.lng,
@@ -97,6 +123,9 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
       ),
     );
     if (!groupsValid) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(t('client.confirm.retryCheck'))));
       return;
     }
     await pushTakeover(context, const CheckoutFlow());
@@ -105,13 +134,13 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
   @override
   Widget build(BuildContext context) {
     final cart = context.watch<CartCubit>().state;
-    final needsPin = context
-        .watch<DeliveryCubit>()
-        .state
-        .restaurantIdsNeedingPin(cart.restaurantIds);
+    final deliveryState = context.watch<DeliveryCubit>().state;
+    final needsAddress = deliveryState
+        .restaurantIdsNeedingAddress(cart.restaurantIds)
+        .isNotEmpty;
     final cta = infoCtaState(
-      needsPin: needsPin.isNotEmpty,
-      hasPin: _pin != null,
+      needsAddress: needsAddress,
+      hasAddress: deliveryState.hasDeliveryAddress,
       contactValid: _contactValid,
     );
 
@@ -164,7 +193,13 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
                   _pin = p;
                   _decisions = {};
                 }),
-                onLandmarkChanged: (_) => setState(() {}),
+                onLandmarkChanged: (value) {
+                  context.read<DeliveryCubit>().setAddress(
+                    value,
+                    restaurantIds: cart.restaurantIds,
+                  );
+                  setState(() {});
+                },
                 onContactChanged: (v) {
                   context.read<DeliveryCubit>().setContactPhone(v);
                   setState(() {});

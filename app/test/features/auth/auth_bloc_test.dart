@@ -197,4 +197,18 @@ void main() {
     expect: () => [const AuthState.guest()],
     verify: (_) => verify(() => repository.logout()).called(1),
   );
+
+  blocTest<AuthBloc, AuthState>(
+    'session expirée 401 : guest immédiat même si le stockage échoue',
+    build: () {
+      when(
+        () => repository.logout(),
+      ).thenThrow(const CacheFailure(message: 'stockage indisponible'));
+      return AuthBloc(authRepository: repository);
+    },
+    seed: () => AuthState.authenticated(_session),
+    act: (bloc) => bloc.add(const AuthSessionExpired()),
+    expect: () => [const AuthState.guest()],
+    verify: (_) => verify(() => repository.logout()).called(1),
+  );
 }

@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/error/errors.dart';
+import '../../../../core/utils/ids.dart';
 import '../../domain/entities/order.dart';
 import '../../domain/repositories/orders_repository.dart';
 
@@ -226,11 +227,21 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
     final fields = <FieldError>[];
     if (draft.restaurantId.trim().isEmpty) {
       fields.add(const FieldError('restaurantId', 'required'));
+    } else if (!isApiObjectId(draft.restaurantId)) {
+      fields.add(const FieldError('restaurantId', 'invalid_object_id'));
     }
     if (draft.items.isEmpty) {
       fields.add(const FieldError('items', 'required'));
     }
     for (final item in draft.items) {
+      if (!isApiObjectId(item.menuItemId)) {
+        fields.add(
+          FieldError(
+            'items.${item.menuItemId}.menuItemId',
+            'invalid_object_id',
+          ),
+        );
+      }
       if (item.qty < 1 || item.qty > 50) {
         fields.add(FieldError('items.${item.menuItemId}.qty', 'out_of_range'));
       }
