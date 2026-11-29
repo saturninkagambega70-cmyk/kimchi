@@ -4,7 +4,7 @@ import 'package:kimchi_client/core/domain/delivery.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/account/data/models/address_dto.dart';
 import 'package:kimchi_client/features/account/domain/entities/address.dart';
-import 'package:kimchi_client/features/checkout/confirm/address_map_screen.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/address_map_screen.dart';
 
 import 'support/app_harness.dart';
 

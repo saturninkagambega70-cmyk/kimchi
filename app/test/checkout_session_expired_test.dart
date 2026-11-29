@@ -7,8 +7,8 @@ import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_state.dart';
 import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
 import 'package:kimchi_client/features/auth/presentation/widgets/auth_actions.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
-import 'package:kimchi_client/features/checkout/checkout_flow.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/checkout_flow.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/checkout_bloc.dart';
 
 import 'support/api_json_fakes.dart' as api;

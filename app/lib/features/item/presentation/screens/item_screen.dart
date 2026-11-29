@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../catalog/presentation/catalog_ui.dart';
-import '../restaurant/presentation/bloc/item_bloc.dart';
-import '../../core/error/errors.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
-import '../../app/navigation.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/favorite_button.dart';
-import '../../widgets/press_scale.dart';
-import '../cart/cart.dart';
-import '../cart/cart_floater.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../restaurant/presentation/bloc/item_bloc.dart';
+import '../../../../core/error/errors.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart';
+import '../../../../app/navigation.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/favorite_button.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../cart/presentation/cart.dart';
+import '../../../cart/presentation/widgets/cart_floater.dart';
 
 /// Fiche plat (style Glovo/UberEats) — portage de `items/[itemId]/page.tsx` :
 /// hero immersif avec actions flottantes, vraies infos du plat + badges, carte

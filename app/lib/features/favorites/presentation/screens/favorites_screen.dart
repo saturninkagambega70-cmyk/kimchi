@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../app/detail_pages.dart';
-import '../../app/item_routes.dart';
-import '../../app/navigation.dart';
-import '../../app/shell_cubit.dart';
-import '../../core/data/catalog.dart';
-import '../../core/i18n/i18n.dart';
-import '../../features/catalog/presentation/bloc/catalog_bloc.dart';
-import '../../features/catalog/presentation/catalog_ui.dart';
-import '../../core/layout/kimchi_layout.dart';
-import '../../core/models/models.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/theme/kimchi_icons.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/favorite_button.dart';
-import '../../widgets/press_scale.dart';
-import 'presentation/bloc/favorites_bloc.dart';
+import '../../../../app/detail_pages.dart';
+import '../../../../app/item_routes.dart';
+import '../../../../app/navigation.dart';
+import '../../../../app/shell_cubit.dart';
+import '../../../../core/data/catalog.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../../core/layout/kimchi_layout.dart';
+import '../../../../core/models/models.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/kimchi_icons.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/favorite_button.dart';
+import '../../../../widgets/press_scale.dart';
+import '../bloc/favorites_bloc.dart';
 
 /// Favoris — portage de `favoris/page.tsx` : restaurants et plats preferes.
 class FavoritesScreen extends StatefulWidget {

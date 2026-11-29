@@ -2,29 +2,29 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/domain/phone.dart';
-import '../../core/error/errors.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
-import '../../app/shell_cubit.dart';
-import '../auth/presentation/bloc/auth_bloc.dart';
-import '../auth/presentation/bloc/auth_event.dart';
-import '../auth/presentation/screens/login_screen.dart';
-import 'presentation/bloc/delivery_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/ids.dart';
-import '../../core/utils/money.dart';
-import '../catalog/domain/entities/catalog_entities.dart';
-import '../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../../core/domain/phone.dart';
+import '../../../../core/error/errors.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart';
+import '../../../../app/shell_cubit.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_event.dart';
+import '../../../auth/presentation/screens/login_screen.dart';
+import '../bloc/delivery_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/ids.dart';
+import '../../../../core/utils/money.dart';
+import '../../../catalog/domain/entities/catalog_entities.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
 
-import '../../widgets/press_scale.dart';
-import '../../app/navigation.dart';
-import '../cart/cart.dart';
-import '../orders/domain/entities/order.dart' as api;
-import '../orders/presentation/bloc/checkout_bloc.dart';
-import '../orders/presentation/order_view_adapters.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../app/navigation.dart';
+import '../../../cart/presentation/cart.dart';
+import '../../../orders/domain/entities/order.dart' as api;
+import '../../../orders/presentation/bloc/checkout_bloc.dart';
+import '../../../orders/presentation/order_view_adapters.dart';
 
 /// Checkout (s05 + s06) — portage de `checkout-flow.tsx` : identite invite
 /// (telephone → OTP), puis paiement prepaye mobile money (BR-03 mode 1).

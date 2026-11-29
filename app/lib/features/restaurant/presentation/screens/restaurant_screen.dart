@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../catalog/presentation/catalog_ui.dart';
-import 'presentation/bloc/restaurant_bloc.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
-import '../../app/navigation.dart';
-import '../auth/presentation/bloc/auth_bloc.dart';
-import 'presentation/bloc/review_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/category_icon.dart';
-import '../../widgets/dish_list_item.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/favorite_button.dart';
-import '../../widgets/press_scale.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../bloc/restaurant_bloc.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart';
+import '../../../../app/navigation.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../bloc/review_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/category_icon.dart';
+import '../../../../widgets/dish_list_item.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/favorite_button.dart';
+import '../../../../widgets/press_scale.dart';
 
 /// Fiche restaurant — portage de `restaurants/[id]/page.tsx` + `menu-tabs.tsx` :
 /// hero photo immersif avec badges flottants, bouton retour en verre, bandeau

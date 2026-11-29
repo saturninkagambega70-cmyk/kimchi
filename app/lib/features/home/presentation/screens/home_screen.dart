@@ -1,33 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../app/item_routes.dart';
-import '../../core/data/catalog.dart';
-import '../catalog/presentation/bloc/catalog_bloc.dart';
-import '../catalog/presentation/bloc/catalog_event.dart';
-import '../catalog/presentation/bloc/catalog_state.dart';
-import '../catalog/presentation/catalog_ui.dart';
-import '../cart/cart.dart';
-import '../orders/domain/entities/order.dart';
-import '../orders/presentation/bloc/orders_bloc.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/layout/kimchi_layout.dart';
+import '../../../../app/item_routes.dart';
+import '../../../../core/data/catalog.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/bloc/catalog_event.dart';
+import '../../../catalog/presentation/bloc/catalog_state.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../cart/presentation/cart.dart';
+import '../../../orders/domain/entities/order.dart';
+import '../../../orders/presentation/bloc/orders_bloc.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/layout/kimchi_layout.dart';
 // Les entités migrées (OrderStatus, CartLine) masquent leurs homonymes du
 // catalogue legacy importé plus bas pour les catégories piliers.
-import '../../core/models/models.dart' hide CartLine, OrderStatus;
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/category_icon.dart';
-import '../../widgets/dish_card.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/restaurant_card.dart';
-import '../../widgets/stagger.dart';
-import '../categories/category_screen.dart';
-import 'widgets/promo_banner.dart';
-import '../../app/navigation.dart';
-import '../../app/shell_cubit.dart';
+import '../../../../core/models/models.dart' hide CartLine, OrderStatus;
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/category_icon.dart';
+import '../../../../widgets/dish_card.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/restaurant_card.dart';
+import '../../../../widgets/stagger.dart';
+import '../../../categories/presentation/screens/category_screen.dart';
+import '../widgets/promo_banner.dart';
+import '../../../../app/navigation.dart';
+import '../../../../app/shell_cubit.dart';
 
 /// Home client — portage de `home/page.tsx` : salutation chaleureuse, pilule de
 /// recherche vers la recherche, rail d'icones de categories arrondies (les 3

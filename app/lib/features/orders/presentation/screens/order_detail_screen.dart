@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/i18n/i18n.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/press_scale.dart';
-import 'domain/entities/order.dart';
-import 'presentation/bloc/order_detail_bloc.dart';
-import 'presentation/order_view_adapters.dart';
-import 'widgets/order_views.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../domain/entities/order.dart';
+import '../bloc/order_detail_bloc.dart';
+import '../order_view_adapters.dart';
+import '../widgets/order_views.dart';
 
 /// Suivi de commande (s07, AC5 / FR-08) — portage de `orders/[id]/page.tsx` :
 /// le sentier de checkpoints avec horodatages serveur, l'etat de l'argent et le

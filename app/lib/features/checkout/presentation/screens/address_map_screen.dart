@@ -3,20 +3,20 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../core/domain/delivery.dart';
-import '../../../core/i18n/i18n.dart';
-import '../../../core/location/location_picker.dart';
-import '../../../core/location/location_service.dart';
-import '../../../core/map/kimchi_map.dart';
-import '../../../app/navigation.dart';
-import '../../account/domain/entities/address.dart';
-import '../../account/presentation/bloc/account_bloc.dart';
-import '../../account/presentation/bloc/account_event.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/theme/kimchi_icons.dart';
-import '../../../widgets/press_scale.dart';
-import 'checkout_widgets.dart';
-import 'tile_config.dart';
+import '../../../../core/domain/delivery.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/location/location_picker.dart';
+import '../../../../core/location/location_service.dart';
+import '../../../../core/map/kimchi_map.dart';
+import '../../../../app/navigation.dart';
+import '../../../account/domain/entities/address.dart';
+import '../../../account/presentation/bloc/account_bloc.dart';
+import '../../../account/presentation/bloc/account_event.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/kimchi_icons.dart';
+import '../../../../widgets/press_scale.dart';
+import '../widgets/checkout_widgets.dart';
+import '../widgets/tile_config.dart';
 
 /// Page carte — plein écran + sheet repères (logique Quartier + Repère,
 /// jamais d'adresse postale). Le repère rouge est ancré à des coordonnées :

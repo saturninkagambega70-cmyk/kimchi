@@ -5,10 +5,10 @@ import 'package:kimchi_client/app/client_shell.dart';
 import 'package:kimchi_client/core/data/catalog.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/theme/kimchi_icons.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
-import 'package:kimchi_client/features/checkout/confirm/address_map_screen.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/address_map_screen.dart';
 import 'package:kimchi_client/widgets/press_scale.dart';
-import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
+import 'package:kimchi_client/features/restaurant/presentation/screens/restaurant_screen.dart';
 
 import 'support/app_harness.dart';
 

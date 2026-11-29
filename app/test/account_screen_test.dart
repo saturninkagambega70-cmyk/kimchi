@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/account/account_screen.dart';
+import 'package:kimchi_client/features/account/presentation/screens/account_screen.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
 import 'package:kimchi_client/features/auth/presentation/screens/register_screen.dart';

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/i18n/i18n.dart';
-import '../../core/theme/app_theme.dart';
-import '../../widgets/press_scale.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/press_scale.dart';
 
 /// Inscription restaurant (s18) — portage de `signup/restaurant/page.tsx`.
 class PartnerSignupScreen extends StatefulWidget {

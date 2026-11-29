@@ -3,13 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
 import 'package:kimchi_client/features/catalog/domain/entities/catalog_entities.dart';
 import 'package:kimchi_client/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:kimchi_client/features/catalog/presentation/bloc/catalog_state.dart';
-import 'package:kimchi_client/features/checkout/checkout_flow.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/checkout_flow.dart';
 import 'package:kimchi_client/features/orders/domain/entities/order.dart';
-import 'package:kimchi_client/features/orders/orders_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/orders_screen.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/checkout_bloc.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/orders_bloc.dart';
 

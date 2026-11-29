@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
-import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
+import 'package:kimchi_client/features/restaurant/presentation/screens/restaurant_screen.dart';
 import 'package:kimchi_client/features/restaurant/presentation/bloc/review_cubit.dart';
 
 import 'support/app_harness.dart';

@@ -6,7 +6,7 @@ import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/restaurant/domain/entities/restaurant_detail.dart';
 import 'package:kimchi_client/features/restaurant/domain/repositories/restaurant_repository.dart';
 import 'package:kimchi_client/features/restaurant/presentation/bloc/restaurant_bloc.dart';
-import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
+import 'package:kimchi_client/features/restaurant/presentation/screens/restaurant_screen.dart';
 
 import '../support/api_json_fakes.dart';
 import '../support/app_harness.dart';

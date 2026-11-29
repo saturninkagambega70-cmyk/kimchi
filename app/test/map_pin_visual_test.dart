@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/domain/delivery.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/cart/map_pin_control.dart';
-import 'package:kimchi_client/features/checkout/confirm/tile_config.dart';
+import 'package:kimchi_client/features/cart/presentation/widgets/map_pin_control.dart';
+import 'package:kimchi_client/features/checkout/presentation/widgets/tile_config.dart';
 
 /// Verification visuelle du livrable carte : la carte se pompe sans crash,
 /// l'attribution OSM est affichee, un tap positionne le pin dans la bbox.

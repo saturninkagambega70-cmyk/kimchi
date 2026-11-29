@@ -1,17 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/domain/phone.dart';
-import '../../core/i18n/i18n.dart';
-import '../../app/shell_cubit.dart';
-import '../checkout/presentation/bloc/delivery_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import '../../widgets/press_scale.dart';
-import '../../app/navigation.dart';
+import '../../../../core/domain/phone.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../app/shell_cubit.dart';
+import '../../../checkout/presentation/bloc/delivery_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../app/navigation.dart';
 
 /// Inscription compte inline (profil) — portage de `account-signup.tsx`.
 class AccountSignup extends StatefulWidget {

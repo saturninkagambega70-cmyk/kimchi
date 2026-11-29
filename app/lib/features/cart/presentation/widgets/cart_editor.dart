@@ -1,27 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../app/detail_pages.dart';
-import '../../app/navigation.dart';
-import '../../app/shell_cubit.dart';
-import '../../core/data/catalog.dart';
-import '../../core/domain/delivery.dart';
-import '../../core/i18n/i18n.dart';
+import '../../../../app/detail_pages.dart';
+import '../../../../app/navigation.dart';
+import '../../../../app/shell_cubit.dart';
+import '../../../../core/data/catalog.dart';
+import '../../../../core/domain/delivery.dart';
+import '../../../../core/i18n/i18n.dart';
 // `CartLine` ici est l'entité du feature (voir `cart.dart`) — on masque le
 // modèle historique pour éviter toute ambiguïté pendant la migration.
-import '../../core/models/models.dart' hide CartLine;
-import '../catalog/domain/entities/catalog_entities.dart';
-import '../catalog/presentation/bloc/catalog_bloc.dart';
-import '../catalog/presentation/catalog_ui.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/stagger.dart';
-import 'cart.dart';
-import '../checkout/checkout_flow.dart';
-import '../checkout/presentation/bloc/delivery_cubit.dart' show DeliveryCubit;
-import '../checkout/confirm/confirm_tunnel.dart';
+import '../../../../core/models/models.dart' hide CartLine;
+import '../../../catalog/domain/entities/catalog_entities.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/stagger.dart';
+import '../cart.dart';
+import '../../../checkout/presentation/screens/checkout_flow.dart';
+import '../../../checkout/presentation/bloc/delivery_cubit.dart'
+    show DeliveryCubit;
+import '../../../checkout/presentation/screens/confirm_tunnel.dart';
 
 /// Un plat du catalogue peut être devenu indisponible depuis l'ajout : on
 /// n'affiche jamais un CTA de paiement pour une ligne non servable.

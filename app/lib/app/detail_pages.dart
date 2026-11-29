@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../features/item/item_screen.dart';
-import '../features/orders/order_detail_screen.dart';
+import '../features/item/presentation/screens/item_screen.dart';
+import '../features/orders/presentation/screens/order_detail_screen.dart';
 import '../features/orders/presentation/bloc/order_detail_bloc.dart';
 import '../features/restaurant/presentation/bloc/item_bloc.dart';
 import '../features/restaurant/presentation/bloc/restaurant_bloc.dart';
-import '../features/restaurant/restaurant_screen.dart';
+import '../features/restaurant/presentation/screens/restaurant_screen.dart';
 import '../injection.dart';
 
 /// Fabriques des écrans de détail : un seul endroit où le bloc de feature est

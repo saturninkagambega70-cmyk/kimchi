@@ -3,26 +3,26 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../app/navigation.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
-import '../../core/data/catalog.dart';
-import '../../injection.dart';
-import '../account/presentation/bloc/account_bloc.dart';
-import '../account/presentation/bloc/account_event.dart';
-import '../auth/presentation/bloc/auth_bloc.dart';
-import '../auth/presentation/bloc/auth_event.dart';
-import '../auth/presentation/screens/login_screen.dart';
-import '../auth/presentation/screens/register_screen.dart';
-import '../auth/presentation/widgets/auth_messages.dart';
-import '../catalog/presentation/bloc/zone_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/kimchi_mark.dart';
+import '../../../../app/navigation.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart';
+import '../../../../core/data/catalog.dart';
+import '../../../../injection.dart';
+import '../../../account/presentation/bloc/account_bloc.dart';
+import '../../../account/presentation/bloc/account_event.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_event.dart';
+import '../../../auth/presentation/screens/login_screen.dart';
+import '../../../auth/presentation/screens/register_screen.dart';
+import '../../../auth/presentation/widgets/auth_messages.dart';
+import '../../../catalog/presentation/bloc/zone_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/kimchi_mark.dart';
 import 'onboarding_screen.dart';
-import 'presentation/bloc/onboarding_cubit.dart';
+import '../bloc/onboarding_cubit.dart';
 
 /// Onboarding invite (porte d'entree) — portage de `onboarding-flow.tsx` :
 /// welcome → values → zone → phone → otp → done. Chaque etape gagne sa place :

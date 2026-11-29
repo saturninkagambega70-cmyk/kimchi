@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../../app/navigation.dart';
-import '../../checkout/checkout_flow.dart';
-import '../../../core/domain/delivery.dart';
-import '../../../core/domain/phone.dart';
-import '../../../core/i18n/i18n.dart';
-import '../../../core/models/models.dart' show RestaurantModel;
-import '../../cart/cart.dart';
-import '../../catalog/presentation/bloc/catalog_bloc.dart';
-import '../../catalog/presentation/catalog_ui.dart';
-import '../presentation/bloc/delivery_cubit.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../widgets/press_scale.dart';
-import 'checkout_widgets.dart';
-import 'info_step.dart';
+import '../../../../app/navigation.dart';
+import 'checkout_flow.dart';
+import '../../../../core/domain/delivery.dart';
+import '../../../../core/domain/phone.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart' show RestaurantModel;
+import '../../../cart/presentation/cart.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../bloc/delivery_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/press_scale.dart';
+import '../widgets/checkout_widgets.dart';
+import '../widgets/info_step.dart';
 
 /// Tunnel de confirmation — route plein ecran (pas de Dialog : pas de bug
 /// clavier), AppBar "Confirmation" + retour, indicateur 2 segments

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/account/account_screen.dart';
+import 'package:kimchi_client/features/account/presentation/screens/account_screen.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_event.dart';
