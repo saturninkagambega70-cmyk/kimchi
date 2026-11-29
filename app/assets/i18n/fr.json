@@ -96,7 +96,8 @@
       "bannerNearbyMany": "{count} restaurants près de chez vous",
       "bannerCta": "Voir",
       "bannerCtaMenus": "Voir les menus",
-      "bannerCtaOrder": "Commander"
+      "bannerCtaOrder": "Commander",
+      "deliveryOpenHint": "Livraison dès 1 000 FCFA · Ouverts maintenant"
     },
     "onboarding": {
       "back": "Retour",
@@ -201,7 +202,10 @@
       "closedBanner": "Fermé — ouvert de {hours}",
       "closedGeneric": "Fermé actuellement",
       "notInZone": "Ce restaurant n'est pas disponible dans la zone sélectionnée.",
-      "notFound": "Restaurant introuvable."
+      "notFound": "Restaurant introuvable.",
+      "searchEmptyTitle": "Aucun plat ne correspond à votre recherche",
+      "searchEmptyHint": "Essayez un autre terme ou explorez les catégories",
+      "hoursSeparator": " à "
     },
     "item": {
       "back": "Retour",

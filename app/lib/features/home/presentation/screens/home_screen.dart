@@ -336,9 +336,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                 t('client.home.nearYou'),
                                 style: KimchiTheme.h2,
                               ),
-                              // Reproduite telle quelle du web (en dur la aussi).
-                              const Text(
-                                'Livraison dès 1 000 FCFA · Ouverts maintenant',
+                              Text(
+                                t('client.home.deliveryOpenHint'),
                                 style: TextStyle(
                                   fontSize: 12,
                                   color: KimchiColors.inkSoft,

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
+
 class OnboardingStep {
   final String title;
   final String description;
@@ -33,29 +35,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Timer? _autoScrollTimer;
 
   // 3 Étapes avec leurs postures de mascotte uniques et couleurs accessibles (Rouge, Jaune, Vert)
-  final List<OnboardingStep> _steps = const [
+  List<OnboardingStep> get _steps => [
     OnboardingStep(
-      title: "La bonne cuisine de Ouaga, livrée chez vous.",
-      description:
-          "Commandez auprès des restaurants de votre quartier et payez facilement via Orange Money ou Moov Money.",
+      title: t('client.onboarding.carousel.slide1Title'),
+      description: t('client.onboarding.carousel.slide1Body'),
       imagePath:
           'assets/images/mascot_cooking.png', // Chef cuisinier qui prépare la marmite
       backgroundColor: Color(0xFFD94F3D), // Rouge Terrakotta
       accentColor: Color(0xFFD94F3D),
     ),
     OnboardingStep(
-      title: "Vos plats préférés à portée de main.",
-      description:
-          "Riz gras, grillades, pâtisseries... Découvrez une sélection variée pour satisfaire toutes vos envies.",
+      title: t('client.onboarding.carousel.slide2Title'),
+      description: t('client.onboarding.carousel.slide2Body'),
       imagePath:
           'assets/images/mascot_holding_bag.png', // Mascotte présentant le sac de repas
       backgroundColor: Color(0xFFE8A238), // Jaune Miel
       accentColor: Color(0xFFE8A238),
     ),
     OnboardingStep(
-      title: "Livraison rapide & sans tracas.",
-      description:
-          "Suivez votre commande étape par étape et faites-vous livrer en toute sécurité à domicile ou au bureau.",
+      title: t('client.onboarding.carousel.slide3Title'),
+      description: t('client.onboarding.carousel.slide3Body'),
       imagePath:
           'assets/images/mascot_delivering.png', // Mascotte en pleine course de livraison
       backgroundColor: Color(0xFF439274), // Vert Sauge
@@ -148,8 +147,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ),
                     TextButton(
                       onPressed: widget.onGuest,
-                      child: const Text(
-                        'Passer',
+                      child: Text(
+                        t('client.onboarding.carousel.skip'),
                         style: TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
@@ -286,8 +285,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             ),
                             elevation: 0,
                           ),
-                          child: const Text(
-                            'Découvrir Kimchi',
+                          child: Text(
+                            t('client.onboarding.welcome.guest'),
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
@@ -312,8 +311,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               borderRadius: BorderRadius.circular(26),
                             ),
                           ),
-                          child: const Text(
-                            'Créer un compte',
+                          child: Text(
+                            t('client.onboarding.welcome.signup'),
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.bold,
