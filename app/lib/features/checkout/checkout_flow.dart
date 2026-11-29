@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -12,6 +13,9 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
 import '../../app/navigation.dart';
+import '../cart/cart.dart';
+import '../orders/domain/entities/order.dart' as api;
+import '../orders/presentation/bloc/checkout_bloc.dart';
 
 /// Checkout (s05 + s06) — portage de `checkout-flow.tsx` : identite invite
 /// (telephone → OTP), puis paiement prepaye mobile money (BR-03 mode 1).
@@ -131,22 +135,57 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
   String _normalizePhone() =>
       normalizePhone(_phoneController.text) ?? _phoneController.text.trim();
 
-  /// Simule la passerelle prepayee : UN règlement → N commandes (une par
-  /// restaurant). Aucune commande n'existe avant confirmation.
+  /// Simule la passerelle prépayée : UN règlement → N `POST /orders` (une par
+  /// restaurant). Aucune commande n'existe avant confirmation du bloc, et
+  /// aucun prix n'est envoyé : le serveur recalcule depuis les menuItems.
   Future<void> _runPayment() async {
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     final state = context.read<AppState>();
-    final created = state.placeOrders(
-      paymentMode: _provider == _Provider.orange
-          ? PaymentMode.prepaidOrange
-          : PaymentMode.prepaidMoov,
-      addressHint: state.deliveryLandmark,
+    final cart = context.read<CartCubit>().state;
+    final bloc = context.read<CheckoutBloc>();
+    // Orange et Moov sont tous deux du mobile money prépayé (BR-03), jamais
+    // du cash à la livraison : le mode est porté par le draft, pas par le prix.
+    const method = api.PaymentMethod.mobileMoney;
+    final drafts = [
+      for (final id in cart.restaurantIds)
+        api.CreateOrderInput(
+          restaurantId: id,
+          items: [
+            for (final line in cart.linesByRestaurant(id))
+              api.CreateOrderItem(
+                menuItemId: line.itemId,
+                qty: line.quantity,
+                note: line.note,
+              ),
+          ],
+          fulfillmentMode: state.fulfillmentOf(id) == FulfillmentMode.pickup
+              ? api.FulfillmentMode.pickup
+              : api.FulfillmentMode.delivery,
+          paymentMethod: method,
+          address: state.deliveryLandmark,
+          contactName: state.accountName,
+          contactPhone: state.contactPhone ?? state.accountPhone,
+        ),
+    ];
+    final done = bloc.stream.firstWhere(
+      (s) =>
+          s.status == CheckoutStatus.success ||
+          s.status == CheckoutStatus.failure,
     );
-    setState(() {
-      _createdOrderIds = created.map((o) => o.id).toList();
-      _payStep = _PayStep.success;
-    });
+    bloc.add(CheckoutSubmittedAll(drafts));
+    final result = await done;
+    if (!mounted) return;
+    if (result.isSuccess && result.orders.isNotEmpty) {
+      context.read<CartCubit>().clear();
+      state.clearCart();
+      setState(() {
+        _createdOrderIds = result.orders.map((o) => o.id).toList();
+        _payStep = _PayStep.success;
+      });
+    } else {
+      setState(() => _payStep = _PayStep.failed);
+    }
   }
 
   int get _flowStep => _payStep == _PayStep.success ? 3 : 2;

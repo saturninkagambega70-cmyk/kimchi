@@ -11,6 +11,9 @@ import 'core/state/app_state.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/cart/data/app_state_cart_bridge.dart';
+import 'features/cart/presentation/bloc/cart_cubit.dart';
+import 'features/orders/presentation/bloc/checkout_bloc.dart';
 import 'injection.dart';
 
 /// Kimchi — interface client mobile. Le rendu reste celui du prototype ;
@@ -28,12 +31,17 @@ Future<void> main() async {
   await configureDependencies();
   final state = await AppState.create();
   final authBloc = sl<AuthBloc>();
+  final cartCubit = sl<CartCubit>();
+  await cartCubit.load();
+  // Les écrans non migrés lisent le même panier via AppState (projection).
+  AppStateCartBridge(cartCubit, state);
   // Restoration en tâche de fond : le routeur ne bloque pas le démarrage.
   authBloc.add(const AuthStarted());
   runApp(
     KimchiApp(
       state: state,
       authBloc: authBloc,
+      cartCubit: cartCubit,
       router: createAppRouter(authBloc: authBloc, appState: state),
     ),
   );
@@ -44,11 +52,13 @@ class KimchiApp extends StatelessWidget {
     super.key,
     required this.state,
     required this.authBloc,
+    required this.cartCubit,
     required this.router,
   });
 
   final AppState state;
   final AuthBloc authBloc;
+  final CartCubit cartCubit;
   final GoRouter router;
 
   @override
@@ -57,23 +67,29 @@ class KimchiApp extends StatelessWidget {
       value: state,
       child: BlocProvider.value(
         value: authBloc,
-        child: MaterialApp.router(
-          title: 'Kimchi',
-          debugShowCheckedModeBanner: false,
-          theme: KimchiTheme.light(),
-          scrollBehavior: const KimchiScrollBehavior(),
-          routerConfig: router,
-          builder: (context, child) {
-            final mq = MediaQuery.of(context);
-            final scale = mq.textScaler.clamp(
-              minScaleFactor: 0.85,
-              maxScaleFactor: 1.35,
-            );
-            return MediaQuery(
-              data: mq.copyWith(textScaler: scale),
-              child: child ?? const SizedBox.shrink(),
-            );
-          },
+        child: BlocProvider.value(
+          value: cartCubit,
+          child: BlocProvider<CheckoutBloc>(
+            create: (_) => sl<CheckoutBloc>(),
+            child: MaterialApp.router(
+              title: 'Kimchi',
+              debugShowCheckedModeBanner: false,
+              theme: KimchiTheme.light(),
+              scrollBehavior: const KimchiScrollBehavior(),
+              routerConfig: router,
+              builder: (context, child) {
+                final mq = MediaQuery.of(context);
+                final scale = mq.textScaler.clamp(
+                  minScaleFactor: 0.85,
+                  maxScaleFactor: 1.35,
+                );
+                return MediaQuery(
+                  data: mq.copyWith(textScaler: scale),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
+            ),
+          ),
         ),
       ),
     );

@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/press_scale.dart';
+import 'domain/entities/order.dart';
+import 'presentation/bloc/order_detail_bloc.dart';
+import 'presentation/order_view_adapters.dart';
 import 'widgets/order_views.dart';
 
 /// Suivi de commande (s07, AC5 / FR-08) — portage de `orders/[id]/page.tsx` :
@@ -26,24 +28,52 @@ class OrderDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Le watch fait vivre l'ecran : chaque checkpoint simule notifie.
-    final state = context.watch<AppState>();
-    final order = state.orderById(orderId);
+    // Le watch fait vivre l'écran : chaque checkpoint serveur est un nouvel
+    // état du bloc. Aucun statut n'est simulé côté client.
+    final detail = context.watch<OrderDetailBloc>().state;
+    final order = detail.order;
+
+    if (detail.status == OrderDetailStatus.loading && order == null) {
+      return const Scaffold(
+        backgroundColor: KimchiColors.ivory,
+        body: Center(
+          child: CircularProgressIndicator(color: KimchiColors.primary),
+        ),
+      );
+    }
 
     if (order == null) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
         body: Center(
-          child: EmptyState(
-            icon: LucideIcons.package,
-            title: t('client.orders.detail.notFound'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              EmptyState(
+                icon: LucideIcons.package,
+                title: t('client.orders.detail.notFound'),
+              ),
+              const SizedBox(height: 12),
+              PressScale(
+                onTap: () =>
+                    context.read<OrderDetailBloc>().add(OrderDetailRefreshed()),
+                child: Text(
+                  t('auth.retry'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: KimchiColors.primary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
     }
 
     final status = order.status;
-    final rateable = status == OrderStatus.delivered;
+    final rateable = order.canRate;
 
     return Scaffold(
       backgroundColor: KimchiColors.ivory,
@@ -126,7 +156,7 @@ class OrderDetailScreen extends StatelessWidget {
             ),
             const SizedBox(height: 20),
 
-            CheckpointTimeline(order: order),
+            CheckpointTimeline(order: order.toLegacyModel()),
             const SizedBox(height: 20),
 
             SecuredMoney(
@@ -156,7 +186,7 @@ class OrderDetailScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  for (final line in order.lines)
+                  for (final line in order.items)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Column(
@@ -173,7 +203,7 @@ class OrderDetailScreen extends StatelessWidget {
                                     ),
                                     children: [
                                       TextSpan(
-                                        text: '× ${line.quantity}',
+                                        text: '× ${line.qty}',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           color: KimchiColors.inkSoft,
@@ -222,7 +252,7 @@ class OrderDetailScreen extends StatelessWidget {
                     value: formatXof(order.totalXof),
                     bold: true,
                   ),
-                  if (order.addressHint != null) ...[
+                  if (order.address != null) ...[
                     const SizedBox(height: 12),
                     Row(
                       children: [
@@ -234,7 +264,7 @@ class OrderDetailScreen extends StatelessWidget {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            '${t('client.orders.detail.landmark')} : ${order.addressHint}',
+                            '${t('client.orders.detail.landmark')} : ${order.address}',
                             style: KimchiTheme.caption,
                           ),
                         ),
@@ -245,7 +275,45 @@ class OrderDetailScreen extends StatelessWidget {
               ),
             ),
 
-            if (rateable) ...[const SizedBox(height: 20), _RatingCard()],
+            // Annulation réelle : uniquement tant que le serveur est à `placed`.
+            if (order.canCancel) ...[
+              const SizedBox(height: 20),
+              PressScale(
+                onTap: detail.actionStatus == OrderActionStatus.working
+                    ? () {}
+                    : () => context.read<OrderDetailBloc>().add(
+                        const OrderCancelled(),
+                      ),
+                child: Center(
+                  child: Text(
+                    t('client.address.cancel'),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: KimchiColors.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            if (detail.actionFailure != null) ...[
+              const SizedBox(height: 10),
+              Center(
+                child: Text(
+                  t('auth.errors.server'),
+                  style: KimchiTheme.caption,
+                ),
+              ),
+            ],
+            if (rateable) ...[
+              const SizedBox(height: 20),
+              _RatingCard(
+                busy: detail.actionStatus == OrderActionStatus.working,
+                onRate: (score) => context.read<OrderDetailBloc>().add(
+                  OrderRated(score: score),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -294,8 +362,14 @@ class _MoneyRow extends StatelessWidget {
   }
 }
 
-/// Retour d'experience (s17) — visible une fois livree.
+/// Retour d'experience (s17) — visible une fois livrée. L'envoi passe par
+/// `OrderDetailBloc` : la note n'est affichée comme envoyée qu'après 201 API.
 class _RatingCard extends StatefulWidget {
+  const _RatingCard({required this.busy, required this.onRate});
+
+  final bool busy;
+  final ValueChanged<int> onRate;
+
   @override
   State<_RatingCard> createState() => _RatingCardState();
 }
@@ -331,7 +405,9 @@ class _RatingCardState extends State<_RatingCard> {
                     color: KimchiColors.accent,
                     size: 30,
                   ),
-                  onPressed: _sent ? null : () => setState(() => _stars = i),
+                  onPressed: _sent || widget.busy
+                      ? null
+                      : () => setState(() => _stars = i),
                 ),
             ],
           ),
@@ -345,9 +421,12 @@ class _RatingCardState extends State<_RatingCard> {
           const SizedBox(height: 12),
           if (!_sent)
             TextButton(
-              onPressed: _stars == 0
+              onPressed: _stars == 0 || widget.busy
                   ? null
-                  : () => setState(() => _sent = true),
+                  : () {
+                      widget.onRate(_stars);
+                      setState(() => _sent = true);
+                    },
               child: Text(
                 t('client.orders.rate.submit'),
                 style: const TextStyle(

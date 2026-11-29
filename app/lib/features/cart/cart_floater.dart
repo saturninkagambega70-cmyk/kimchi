@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
+import 'cart.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
 import '../../app/navigation.dart';
@@ -15,8 +16,8 @@ class CartFloater extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final count = state.cartCount;
+    final cart = context.watch<CartCubit>().state;
+    final count = cart.itemCount;
     if (count == 0) return const SizedBox.shrink();
 
     return PressScale(
@@ -74,7 +75,7 @@ class CartFloater extends StatelessWidget {
               ),
             ),
             Text(
-              formatXof(state.cartSubtotalXof),
+              formatXof(cart.subtotalXof),
               style: const TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w800,

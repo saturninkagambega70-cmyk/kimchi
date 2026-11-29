@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/data/catalog.dart';
 import '../../core/i18n/i18n.dart';
@@ -8,11 +8,16 @@ import '../../core/layout/kimchi_layout.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
+import '../../injection.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/stagger.dart';
+import '../cart/cart.dart';
 import '../cart/cart_editor.dart';
 import 'order_detail_screen.dart';
+import 'presentation/bloc/orders_bloc.dart';
+import 'presentation/bloc/order_detail_bloc.dart';
+import 'presentation/order_view_adapters.dart';
 import 'widgets/order_views.dart';
 
 /// Commandes en 2 étapes quand le panier est rempli : 1. édition (ajouter /
@@ -31,11 +36,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final orders = state.orders;
-    final hasCart = !state.cartEmpty;
+    final ordersState = context.watch<OrdersBloc>().state;
+    final orders = ordersState.orders;
+    final cart = context.watch<CartCubit>().state;
+    final hasCart = cart.isNotEmpty;
 
-    if (!hasCart && orders.isEmpty) {
+    // État vide seulement après une réponse serveur vide : pendant le
+    // chargement et en échec, on affiche plutôt loading / erreur + retry (F7).
+    if (!hasCart && ordersState.isEmpty) {
       return SafeArea(
         top: true,
         bottom: false,
@@ -83,7 +91,38 @@ class _OrdersScreenState extends State<OrdersScreen> {
             ],
 
             // ── Historique ─────────────────────────────────────────────────
-            if (orders.isNotEmpty) ...[
+            if (ordersState.status == OrdersStatus.loading && orders.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: CircularProgressIndicator(color: KimchiColors.primary),
+                ),
+              )
+            else if (ordersState.status == OrdersStatus.failure &&
+                orders.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Column(
+                  children: [
+                    Text(t('auth.errors.server'), style: KimchiTheme.caption),
+                    const SizedBox(height: 12),
+                    PressScale(
+                      onTap: () => context.read<OrdersBloc>().add(
+                        const OrdersRefreshed(),
+                      ),
+                      child: Text(
+                        t('auth.retry'),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: KimchiColors.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (orders.isNotEmpty) ...[
               Text(t('account.history'), style: KimchiTheme.h2),
               const SizedBox(height: 12),
               for (final (i, order) in orders.indexed)
@@ -94,7 +133,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     child: PressScale(
                       onTap: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => OrderDetailScreen(orderId: order.id),
+                          builder: (_) => BlocProvider<OrderDetailBloc>(
+                            create: (_) =>
+                                sl<OrderDetailBloc>()
+                                  ..add(OrderDetailOpened(order.id)),
+                            child: OrderDetailScreen(orderId: order.id),
+                          ),
                         ),
                       ),
                       child: Container(
@@ -134,7 +178,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                               style: KimchiTheme.caption,
                             ),
                             const SizedBox(height: 10),
-                            OrderStatusBadge(status: order.status),
+                            OrderStatusBadge(status: order.status.legacyStatus),
                             const SizedBox(height: 10),
                             Text(
                               '${t('client.orders.food')} ${formatXof(order.subtotalXof)} · ${t('client.orders.fee')} ${formatXof(order.deliveryFeeXof)}',
@@ -202,7 +246,7 @@ class _RecapCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final cart = context.watch<CartCubit>().state;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -224,10 +268,10 @@ class _RecapCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                state.cartCount == 1
+                cart.itemCount == 1
                     ? t('client.orders.cartItemOne')
                     : t('client.orders.cartItemMany', {
-                        'count': state.cartCount,
+                        'count': cart.itemCount,
                       }),
                 style: KimchiTheme.badge.copyWith(
                   color: KimchiColors.primary,
@@ -249,7 +293,7 @@ class _RecapCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final (gi, id) in state.cartRestaurantIds.indexed) ...[
+              for (final (gi, id) in cart.restaurantIds.indexed) ...[
                 if (gi > 0)
                   const Divider(height: 24, color: KimchiColors.sandStrong),
                 _RecapGroup(restaurantId: id),
@@ -270,7 +314,7 @@ class _RecapCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    formatXof(state.grandTotalXof),
+                    formatXof(cart.subtotalXof),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -311,16 +355,18 @@ class _PayCta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cart = context.watch<CartCubit>().state;
     final feesKnown =
         state.deliveryPin != null &&
-        state.cartRestaurantIds.every(
-          (id) => state.deliveryFees.containsKey(id),
-        );
+        cart.restaurantIds.every((id) => state.deliveryFees.containsKey(id));
     final total =
-        state.grandTotalXof + state.checkoutSummary.totalDeliveryFeeXof;
+        cart.subtotalXof +
+        cart.restaurantIds.fold<int>(0, (sum, id) => sum + state.feeFor(id));
     final label = feesKnown
         ? t('client.orders.payOrder', {'total': formatXof(total)})
-        : 'Commander · ${formatXof(state.grandTotalXof)}';
+        : t('client.orders.payFoodOnly', {
+            'total': formatXof(cart.subtotalXof),
+          });
     return PressScale(
       onTap: () => continueFromCart(context),
       child: Container(
@@ -375,6 +421,7 @@ class _RecapGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cart = context.watch<CartCubit>().state;
     final restaurant = Catalog.restaurantById(restaurantId);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,7 +435,7 @@ class _RecapGroup extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        for (final line in state.linesByRestaurant(restaurantId))
+        for (final line in cart.linesByRestaurant(restaurantId))
           Padding(
             padding: const EdgeInsets.only(bottom: 6),
             child: Row(
@@ -429,7 +476,7 @@ class _RecapGroup extends StatelessWidget {
               ),
             ),
             Text(
-              formatXof(state.subtotalXofByRestaurant(restaurantId)),
+              formatXof(cart.subtotalXofByRestaurant(restaurantId)),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

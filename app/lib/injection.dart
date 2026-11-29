@@ -14,7 +14,16 @@ import 'features/catalog/data/catalog_repository_impl.dart';
 import 'features/catalog/domain/repositories/catalog_repository.dart';
 import 'features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'features/catalog/presentation/bloc/search_bloc.dart';
+import 'features/cart/data/cart_storage.dart';
+import 'features/cart/domain/repositories/cart_storage.dart';
+import 'features/cart/presentation/bloc/cart_cubit.dart';
 import 'features/catalog/presentation/bloc/zone_cubit.dart';
+import 'features/orders/data/orders_remote_data_source.dart';
+import 'features/orders/data/orders_repository_impl.dart';
+import 'features/orders/domain/repositories/orders_repository.dart';
+import 'features/orders/presentation/bloc/checkout_bloc.dart';
+import 'features/orders/presentation/bloc/order_detail_bloc.dart';
+import 'features/orders/presentation/bloc/orders_bloc.dart';
 import 'features/restaurant/data/restaurant_remote_data_source.dart';
 import 'features/restaurant/data/restaurant_repository_impl.dart';
 import 'features/restaurant/domain/repositories/restaurant_repository.dart';
@@ -36,6 +45,8 @@ Future<void> configureDependencies({
   CatalogRepository? catalogRepository,
   RestaurantRepository? restaurantRepository,
   CatalogCache? catalogCache,
+  CartStorage? cartStorage,
+  OrdersRepository? ordersRepository,
 }) async {
   if (sl.isRegistered<AuthRepository>()) return;
 
@@ -46,11 +57,14 @@ Future<void> configureDependencies({
     httpClientAdapter: httpClientAdapter,
   );
   final cache = catalogCache ?? await _defaultCatalogCache();
+  final cart = cartStorage ?? await _defaultCartStorage();
 
   sl
     ..registerLazySingleton<TokenStorage>(() => storage)
     ..registerLazySingleton<ApiClient>(() => api)
     ..registerLazySingleton<CatalogCache>(() => cache)
+    ..registerLazySingleton<CartStorage>(() => cart)
+    ..registerLazySingleton<CartCubit>(() => CartCubit(storage: cart))
     ..registerLazySingleton<AuthRemoteDataSource>(
       () => AuthRemoteDataSource(sl<ApiClient>()),
     )
@@ -95,6 +109,23 @@ Future<void> configureDependencies({
     )
     ..registerFactory<ItemBloc>(
       () => ItemBloc(repository: sl<RestaurantRepository>()),
+    )
+    ..registerLazySingleton<OrdersRemoteDataSource>(
+      () => OrdersRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<OrdersRepository>(() {
+      final injected = ordersRepository;
+      if (injected != null) return injected;
+      return OrdersRepositoryImpl(sl<OrdersRemoteDataSource>());
+    })
+    ..registerFactory<CheckoutBloc>(
+      () => CheckoutBloc(repository: sl<OrdersRepository>()),
+    )
+    ..registerFactory<OrdersBloc>(
+      () => OrdersBloc(repository: sl<OrdersRepository>()),
+    )
+    ..registerFactory<OrderDetailBloc>(
+      () => OrderDetailBloc(repository: sl<OrdersRepository>()),
     );
 }
 
@@ -103,6 +134,14 @@ Future<CatalogCache> _defaultCatalogCache() async {
     return SharedPreferencesCatalogCache(await SharedPreferences.getInstance());
   } on Object {
     return InMemoryCatalogCache();
+  }
+}
+
+Future<CartStorage> _defaultCartStorage() async {
+  try {
+    return SharedPreferencesCartStorage(await SharedPreferences.getInstance());
+  } on Object {
+    return InMemoryCartStorage();
   }
 }
 

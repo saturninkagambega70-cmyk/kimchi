@@ -337,6 +337,7 @@
       "cartItemMany": "{count} articles",
       "editCart": "Modifier le panier",
       "payOrder": "Payer la commande · {total}",
+      "payFoodOnly": "Commander · {total}",
       "held": "Fonds détenus",
       "food": "Aliments",
       "fee": "Livraison",

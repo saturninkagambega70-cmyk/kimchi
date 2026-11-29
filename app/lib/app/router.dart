@@ -22,7 +22,10 @@ import '../features/home/home_screen.dart';
 import '../features/item/item_screen.dart';
 import '../features/onboarding/onboarding_flow.dart';
 import '../features/account/account_screen.dart';
+import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
+import '../features/orders/presentation/bloc/order_detail_bloc.dart';
+import '../features/orders/presentation/bloc/orders_bloc.dart';
 import '../features/search/search_screen.dart';
 import '../features/restaurant/presentation/bloc/item_bloc.dart';
 import '../features/restaurant/presentation/bloc/restaurant_bloc.dart';
@@ -128,6 +131,16 @@ GoRouter createAppRouter({
       builder: (context, state) =>
           CategoryDetailRoute(slug: state.pathParameters['slug'] ?? ''),
     ),
+    GoRoute(
+      path: 'orders/:id',
+      builder: (context, state) {
+        final id = state.pathParameters['id'] ?? '';
+        return BlocProvider<OrderDetailBloc>(
+          create: (_) => sl<OrderDetailBloc>()..add(OrderDetailOpened(id)),
+          child: OrderDetailScreen(orderId: id),
+        );
+      },
+    ),
   ];
 
   return GoRouter(
@@ -201,7 +214,11 @@ GoRouter createAppRouter({
                           child: const SearchScreen(),
                         );
                       case 2:
-                        return const OrdersScreen();
+                        return BlocProvider<OrdersBloc>(
+                          create: (_) =>
+                              sl<OrdersBloc>()..add(const OrdersStarted()),
+                          child: const OrdersScreen(),
+                        );
                       case 3:
                         return const FavoritesScreen();
                       default:

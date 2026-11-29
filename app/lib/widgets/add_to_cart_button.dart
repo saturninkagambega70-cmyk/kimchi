@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../core/i18n/i18n.dart';
 import '../core/models/models.dart';
-import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../features/cart/cart.dart';
 import 'press_scale.dart';
 
 /// Bouton d'ajout au panier unifie — design system Kimchi :
@@ -36,7 +36,7 @@ class _AddToCartButtonState extends State<AddToCartButton> {
   void _addPill() {
     final item = widget.item;
     if (item == null || !item.available || _justAdded) return;
-    context.read<AppState>().addLine(item);
+    context.read<CartCubit>().add(cartLineFromMenuItem(item));
     setState(() => _justAdded = true);
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _justAdded = false);

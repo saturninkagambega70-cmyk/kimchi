@@ -13,6 +13,7 @@ import '../../core/utils/money.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/favorite_button.dart';
 import '../../widgets/press_scale.dart';
+import '../cart/cart.dart';
 import '../cart/cart_floater.dart';
 
 /// Fiche plat (style Glovo/UberEats) — portage de `items/[itemId]/page.tsx` :
@@ -49,7 +50,9 @@ class _ItemScreenState extends State<ItemScreen> {
     final note = _noteController.text.trim().isEmpty
         ? null
         : _noteController.text.trim();
-    context.read<AppState>().addLine(item, quantity: _qty, note: note);
+    context.read<CartCubit>().add(
+      cartLineFromMenuItem(item, quantity: _qty, note: note),
+    );
     setState(() => _justAdded = true);
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _justAdded = false);

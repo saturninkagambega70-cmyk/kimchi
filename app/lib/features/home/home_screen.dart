@@ -9,6 +9,7 @@ import '../catalog/presentation/bloc/catalog_bloc.dart';
 import '../catalog/presentation/bloc/catalog_event.dart';
 import '../catalog/presentation/bloc/catalog_state.dart';
 import '../catalog/presentation/catalog_ui.dart';
+import '../cart/cart.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
@@ -287,7 +288,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           onTap: () => openItemPage(context, item.id),
                           dishId: item.id,
                           onQuickAdd: item.available
-                              ? () => context.read<AppState>().addLine(item)
+                              ? () => context.read<CartCubit>().add(
+                                  cartLineFromMenuItem(item),
+                                )
                               : null,
                         );
                       },
@@ -407,7 +410,8 @@ class _DiscoveryRail extends StatelessWidget {
                   priceLabel: formatXof(item.priceXof),
                   onTap: () => openItemPage(context, item.id),
                   dishId: item.id,
-                  onQuickAdd: () => context.read<AppState>().addLine(item),
+                  onQuickAdd: () =>
+                      context.read<CartCubit>().add(cartLineFromMenuItem(item)),
                 );
               },
             ),

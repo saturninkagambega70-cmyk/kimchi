@@ -479,12 +479,22 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void clearCart() {
-    cartLines.clear();
-    clearDeliveryGate();
-    fulfillments.clear();
+  /// Miroir du panier migré (CartCubit). Les écrans non encore migrés lisent
+  /// ce miroir ; le pont `AppStateCartBridge` le tient à jour sans introduire
+  /// de dépendance `core/` → `features/`.
+  void syncCartLines(List<CartLine> lines) {
+    cartLines
+      ..clear()
+      ..addAll(lines);
+    if (cartLines.isEmpty) {
+      clearDeliveryGate();
+      fulfillments.clear();
+    }
     notifyListeners();
   }
+
+  /// Vidage après commande réussie (ou geste explicite de l'utilisateur).
+  void clearCart() => syncCartLines(const <CartLine>[]);
 
   // ── Commandes + simulation checkpoints (FR-08) ────────────────────────────
   final List<OrderModel> orders = [];

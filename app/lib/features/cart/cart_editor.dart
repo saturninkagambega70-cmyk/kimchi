@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -6,21 +7,33 @@ import '../../app/navigation.dart';
 import '../../core/data/catalog.dart';
 import '../../core/domain/delivery.dart';
 import '../../core/i18n/i18n.dart';
-import '../../core/models/models.dart';
+// `CartLine` ici est l'entité du feature (voir `cart.dart`) — on masque le
+// modèle historique pour éviter toute ambiguïté pendant la migration.
+import '../../core/models/models.dart' hide CartLine;
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/stagger.dart';
+import 'cart.dart';
 import '../checkout/checkout_flow.dart';
 import '../checkout/confirm/confirm_tunnel.dart';
 import '../restaurant/restaurant_screen.dart';
+
+/// Un plat du catalogue peut être devenu indisponible depuis l'ajout : on
+/// n'affiche jamais un CTA de paiement pour une ligne non servable.
+bool _hasUnavailable(List<CartLine> lines) => lines.any((line) {
+  final item = Catalog.itemById(line.itemId);
+  return item != null && !item.available;
+});
 
 /// Suite du panier (s04) — logique de continuation partagée : gate livraison
 /// satisfait → paiement direct, sinon tunnel de confirmation (pin + repère).
 Future<void> continueFromCart(BuildContext context) async {
   final state = context.read<AppState>();
-  if (state.cartHasUnavailable || state.cartEmpty) return;
+  final cart = context.read<CartCubit>().state;
+  if (cart.isEmpty) return;
+  if (_hasUnavailable(cart.lines)) return;
   if (state.deliveryGateSatisfied) {
     await pushTakeover(context, const CheckoutFlow());
     return;
@@ -42,8 +55,8 @@ class CartLinesEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final ids = state.cartRestaurantIds;
+    final cart = context.watch<CartCubit>().state;
+    final ids = cart.restaurantIds;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -81,7 +94,7 @@ class CartLinesEditor extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatXof(state.grandTotalXof),
+                      formatXof(cart.subtotalXof),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
@@ -99,7 +112,7 @@ class CartLinesEditor extends StatelessWidget {
             ),
           ),
         if (ids.length > 1) const SizedBox(height: 16),
-        if (state.cartHasUnavailable) ...[
+        if (_hasUnavailable(cart.lines)) ...[
           const SizedBox(height: 12),
           Text(
             t('client.cart.unavailable'),
@@ -113,12 +126,12 @@ class CartLinesEditor extends StatelessWidget {
         const SizedBox(height: 16),
         CartContinueCta(
           enabled:
-              !state.cartEmpty &&
-              !state.cartHasUnavailable &&
+              cart.isNotEmpty &&
+              !_hasUnavailable(cart.lines) &&
               ids.every((id) {
                 final r = Catalog.restaurantById(id);
                 return r != null &&
-                    state.subtotalXofByRestaurant(id) >= r.minOrderXof;
+                    cart.subtotalXofByRestaurant(id) >= r.minOrderXof;
               }),
           label: ctaLabel,
           onTap: onContinue,
@@ -158,8 +171,9 @@ class _GroupBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
+    final cart = context.watch<CartCubit>().state;
     final restaurant = Catalog.restaurantById(restaurantId)!;
-    final lines = state.linesByRestaurant(restaurantId);
+    final lines = cart.linesByRestaurant(restaurantId);
     final logo = restaurant.photos.firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -243,7 +257,7 @@ class _GroupBlock extends StatelessWidget {
           ),
         CartSummary(
           restaurant: restaurant,
-          subtotalXof: state.subtotalXofByRestaurant(restaurantId),
+          subtotalXof: cart.subtotalXofByRestaurant(restaurantId),
           gateSatisfied:
               state.deliveryPin != null &&
               state.deliveryFees.containsKey(restaurantId),
@@ -262,7 +276,7 @@ class CartLineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.read<AppState>();
+    final cart = context.read<CartCubit>();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
@@ -304,10 +318,8 @@ class CartLineCard extends StatelessWidget {
           ),
           QtyStepper(
             qty: line.quantity,
-            onDecrease: () =>
-                state.setLineQuantity(line.itemId, line.quantity - 1),
-            onIncrease: () =>
-                state.setLineQuantity(line.itemId, line.quantity + 1),
+            onDecrease: () => cart.setQuantity(line.itemId, line.quantity - 1),
+            onIncrease: () => cart.setQuantity(line.itemId, line.quantity + 1),
           ),
           const SizedBox(width: 4),
           IconButton(
@@ -316,7 +328,7 @@ class CartLineCard extends StatelessWidget {
               size: 20,
               color: KimchiColors.inkSoft,
             ),
-            onPressed: () => state.setLineQuantity(line.itemId, 0),
+            onPressed: () => cart.remove(line.itemId),
           ),
         ],
       ),
