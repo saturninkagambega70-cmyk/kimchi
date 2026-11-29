@@ -9,6 +9,7 @@ import 'package:kimchi_client/core/state/app_state.dart';
 import 'package:kimchi_client/core/theme/kimchi_icons.dart';
 import 'package:kimchi_client/features/checkout/confirm/address_map_screen.dart';
 import 'package:kimchi_client/widgets/press_scale.dart';
+import 'support/fixtures.dart';
 import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
 
 /// Regression layout : bandeau d'infos restaurant + pastille de zone.
@@ -19,7 +20,12 @@ import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
 /// prix/bouton des _DishCard (ex ligne 679) est FIXE — verrouille par le
 /// test dedie ci-dessous. Ces tests ciblent la cause racine de chaque
 /// bug (structure du layout), pas l'absence globale d'overflow.
-Future<AppState> _pumpAt(WidgetTester tester, Size size, Widget child) async {
+Future<AppState> _pumpAt(
+  WidgetTester tester,
+  Size size,
+  Widget child, {
+  String restaurantId = 'rest_chez_awa',
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -27,7 +33,9 @@ Future<AppState> _pumpAt(WidgetTester tester, Size size, Widget child) async {
   await tester.pumpWidget(
     ChangeNotifierProvider.value(
       value: state,
-      child: MaterialApp(home: child),
+      child: MaterialApp(
+        home: withFeatureFixtures(child, restaurantId: restaurantId),
+      ),
     ),
   );
   await tester.pump();
@@ -192,8 +200,11 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,
-        child: const MaterialApp(
-          home: RestaurantScreen(restaurantId: 'rest_le_baobab'),
+        child: MaterialApp(
+          home: withFeatureFixtures(
+            const RestaurantScreen(restaurantId: 'rest_le_baobab'),
+            restaurantId: 'rest_le_baobab',
+          ),
         ),
       ),
     );

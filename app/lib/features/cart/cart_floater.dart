@@ -6,6 +6,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
+import '../../app/navigation.dart';
 
 /// CartFloater — popup flottante glassmorphism au-dessus du dock — portage de
 /// `cart-floater.tsx`. Mene a l'onglet Commandes (le panier y est le brouillon).
@@ -23,7 +24,7 @@ class CartFloater extends StatelessWidget {
         // Ferme un takeover (fiche plat) s'il masque le shell, puis
         // affiche l'onglet Commandes ou vit le panier brouillon.
         Navigator.of(context, rootNavigator: true).maybePop();
-        context.read<AppState>().goToTab(AppState.tabOrders);
+        openTab(context, AppState.tabOrders);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

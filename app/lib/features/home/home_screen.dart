@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/item_routes.dart';
 import '../../core/data/catalog.dart';
+import '../catalog/presentation/bloc/catalog_bloc.dart';
+import '../catalog/presentation/bloc/catalog_event.dart';
+import '../catalog/presentation/bloc/catalog_state.dart';
+import '../catalog/presentation/catalog_ui.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
@@ -12,19 +17,36 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/dish_card.dart';
+import '../../widgets/empty_state.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/restaurant_card.dart';
 import '../../widgets/stagger.dart';
 import '../categories/category_screen.dart';
 import 'widgets/promo_banner.dart';
+import '../../app/navigation.dart';
 
 /// Home client — portage de `home/page.tsx` : salutation chaleureuse, pilule de
 /// recherche vers la recherche, rail d'icones de categories arrondies (les 3
 /// piliers), plats recents a re-commander (DishCard), puis les cartes photo
 /// des restaurants de la zone qui montent en marches de 60 ms. Etats honnetes
 /// seulement — pas de mur de connexion, pas de faux listings.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final zoneId = context.watch<AppState>().zoneId;
+    final bloc = context.read<CatalogBloc>();
+    if (bloc.state.zoneId != zoneId) {
+      bloc.add(CatalogZoneSelected(zoneId));
+    }
+  }
 
   /// Plats recents statiques — en production ils viennent de l'historique
   /// (commentaire du web garde tel quel).
@@ -62,30 +84,38 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final cards = Catalog.restaurants
-        .where((r) => r.zoneId == state.zoneId)
-        .toList();
+    final catalog = context.watch<CatalogBloc>().state;
+    final cards = restaurantsToUi(
+      catalog.restaurants.where((r) => r.zoneId == state.zoneId),
+      zones: catalog.zones,
+    );
+    final uiItems = catalog.items.map(itemToUi).toList();
 
-    // Decouverte — plats et boissons reels du catalogue, scopes a la zone
-    // (jamais de faux listings : que des items existants, comme le rail
-    // « Commander a nouveau » mais sans historique).
+    // Decouverte — plats et boissons reels de l'API, scopes a la zone.
     final zoneIds = cards.map((r) => r.id).toSet();
-    final discoverDishes = Catalog.items
+    final discoverDishes = uiItems
         .where(
           (i) =>
               zoneIds.contains(i.restaurantId) &&
               (i.categoryId.contains('plat') ||
-                  i.categoryId.contains('grillade')),
+                  i.categoryId.contains('grillade') ||
+                  i.name.toLowerCase().contains('riz') ||
+                  i.name.toLowerCase().contains('poulet') ||
+                  i.name.toLowerCase().contains('brochette')),
         )
         .take(6)
         .toList();
-    final discoverDrinks = Catalog.items
+    final discoverDrinks = uiItems
         .where(
           (i) =>
               zoneIds.contains(i.restaurantId) &&
-              i.categoryId.contains('boisson'),
+              (i.categoryId.contains('boisson') ||
+                  i.name.toLowerCase().contains('jus')),
         )
         .toList();
+    final restaurantNames = <String, String>{
+      for (final card in cards) card.id: card.name,
+    };
 
     // SafeArea haute : sans AppBar globale sur cet onglet, le contenu ne
     // doit pas remonter sous la barre d'etat du telephone.
@@ -97,6 +127,33 @@ class HomeScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (catalog.status == CatalogStatus.loading && cards.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(
+                  child: CircularProgressIndicator(color: KimchiColors.primary),
+                ),
+              ),
+            if (catalog.status == CatalogStatus.failure && cards.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 32),
+                child: EmptyState(
+                  icon: LucideIcons.alertCircle,
+                  title: t('auth.errors.network'),
+                  action: TextButton(
+                    onPressed: () => context.read<CatalogBloc>().add(
+                      const CatalogRefreshed(),
+                    ),
+                    child: Text(
+                      t('auth.retry'),
+                      style: const TextStyle(
+                        color: KimchiColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             // ── Banniere promo — carousel auto (texte + photo, fond deep) ────
             // Le slide 1 reprend la salutation (« Bon appetit / Que
             // mangez-vous ? ») ; les autres ne montrent que des infos reelles
@@ -106,8 +163,7 @@ class HomeScreen extends StatelessWidget {
               index: 0,
               child: KimchiPromoBanner(
                 restaurantCount: cards.length,
-                onTap: () =>
-                    context.read<AppState>().goToTab(AppState.tabSearch),
+                onTap: () => openTab(context, AppState.tabSearch),
               ),
             ),
             const SizedBox(height: 20),
@@ -116,8 +172,7 @@ class HomeScreen extends StatelessWidget {
             Stagger(
               index: 1,
               child: PressScale(
-                onTap: () =>
-                    context.read<AppState>().goToTab(AppState.tabSearch),
+                onTap: () => openTab(context, AppState.tabSearch),
                 child: Container(
                   height: 50,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -209,19 +264,31 @@ class HomeScreen extends StatelessWidget {
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
                       itemBuilder: (context, index) {
                         final dish = _recentDishes[index];
-                        final item = Catalog.itemById(dish.id);
+                        final item = uiItems.firstWhere(
+                          (i) =>
+                              i.name.toLowerCase() ==
+                              dish.dishName.toLowerCase(),
+                          orElse: () => MenuItemModel(
+                            id: dish.id,
+                            restaurantId: '',
+                            categoryId: '',
+                            name: dish.dishName,
+                            description: '',
+                            priceXof: 0,
+                            available: false,
+                            photoAsset: dish.photo,
+                          ),
+                        );
                         return DishCard(
                           photoAsset: dish.photo,
                           title: dish.dishName,
                           subtitle: '${dish.restaurantName} • ${dish.detail}',
-                          priceLabel: item != null
-                              ? formatXof(item.priceXof)
-                              : '',
-                          onTap: () => openItemPage(context, dish.id),
-                          dishId: dish.id,
-                          onQuickAdd: item == null
-                              ? null
-                              : () => context.read<AppState>().addLine(item),
+                          priceLabel: formatXof(item.priceXof),
+                          onTap: () => openItemPage(context, item.id),
+                          dishId: item.id,
+                          onQuickAdd: item.available
+                              ? () => context.read<AppState>().addLine(item)
+                              : null,
                         );
                       },
                     ),
@@ -278,6 +345,7 @@ class HomeScreen extends StatelessWidget {
                 index: 5,
                 titleKey: 'client.home.discoverDishes',
                 items: discoverDishes,
+                restaurantNames: restaurantNames,
               ),
             ],
 
@@ -288,6 +356,7 @@ class HomeScreen extends StatelessWidget {
                 index: 6,
                 titleKey: 'client.home.discoverDrinks',
                 items: discoverDrinks,
+                restaurantNames: restaurantNames,
               ),
             ],
           ],
@@ -305,11 +374,13 @@ class _DiscoveryRail extends StatelessWidget {
     required this.index,
     required this.titleKey,
     required this.items,
+    required this.restaurantNames,
   });
 
   final int index;
   final String titleKey;
   final List<MenuItemModel> items;
+  final Map<String, String> restaurantNames;
 
   @override
   Widget build(BuildContext context) {
@@ -329,11 +400,10 @@ class _DiscoveryRail extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final item = items[i];
-                final restaurant = Catalog.restaurantById(item.restaurantId);
                 return DishCard(
                   photoAsset: item.photoAsset,
                   title: item.name,
-                  subtitle: restaurant?.name ?? '',
+                  subtitle: restaurantNames[item.restaurantId] ?? '',
                   priceLabel: formatXof(item.priceXof),
                   onTap: () => openItemPage(context, item.id),
                   dishId: item.id,
@@ -406,7 +476,7 @@ class _SeeAllLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PressScale(
-      onTap: () => context.read<AppState>().goToTab(tab),
+      onTap: () => openTab(context, tab),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
@@ -23,7 +24,12 @@ import 'navigation.dart';
 /// - compact / medium : header + contenu + dock bas
 /// - expanded : rail lateral + contenu centre (desktop / web large)
 class ClientShell extends StatefulWidget {
-  const ClientShell({super.key});
+  const ClientShell({super.key, this.shell});
+
+  /// Fourni par `StatefulShellRoute.indexedStack`. Quand il est absent
+  /// (tests de layout historiques), le shell retombe sur `AppState` — le
+  /// rendu et les 5 onglets restent identiques.
+  final StatefulNavigationShell? shell;
 
   @override
   State<ClientShell> createState() => _ClientShellState();
@@ -54,13 +60,38 @@ class _ClientShellState extends State<ClientShell> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final tab = state.shellTab;
+    final shell = widget.shell;
+    final tab = shell?.currentIndex ?? state.shellTab;
     final useRail = KimchiLayout.useNavigationRail(context);
+    if (shell != null && state.shellTab != tab) {
+      // L'onglet affiché vient du routeur ; AppState sert seulement aux
+      // redirections d'URL courtes et aux features non migrées.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) state.goToTab(tab);
+      });
+    }
+    void selectTab(int index) {
+      if (shell != null) {
+        shell.goBranch(index, initialLocation: index == shell.currentIndex);
+        state.goToTab(index);
+      } else {
+        state.goToTab(index);
+      }
+    }
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (shell != null) {
+          final nav = shell.shellRouteContext.navigatorKey.currentState;
+          if (nav != null && nav.canPop()) {
+            nav.pop();
+            return;
+          }
+          if (tab != 0) selectTab(0);
+          return;
+        }
         final nav = _navKeys[tab].currentState;
         if (nav != null && nav.canPop()) {
           nav.pop();
@@ -79,7 +110,8 @@ class _ClientShellState extends State<ClientShell> {
                 zoneId: state.zoneId,
                 showFloater: state.cartCount > 0 && tab != AppState.tabOrders,
                 navKeys: _navKeys,
-                onSelect: state.goToTab,
+                branchView: shell,
+                onSelect: selectTab,
               )
             : _CompactShell(
                 tab: tab,
@@ -87,7 +119,8 @@ class _ClientShellState extends State<ClientShell> {
                 zoneId: state.zoneId,
                 showFloater: state.cartCount > 0 && tab != AppState.tabOrders,
                 navKeys: _navKeys,
-                onSelect: state.goToTab,
+                branchView: shell,
+                onSelect: selectTab,
               ),
       ),
     );
@@ -102,6 +135,7 @@ class _CompactShell extends StatelessWidget {
     required this.showFloater,
     required this.navKeys,
     required this.onSelect,
+    this.branchView,
   });
 
   final int tab;
@@ -110,6 +144,7 @@ class _CompactShell extends StatelessWidget {
   final bool showFloater;
   final List<GlobalKey<NavigatorState>> navKeys;
   final void Function(int) onSelect;
+  final Widget? branchView;
 
   @override
   Widget build(BuildContext context) {
@@ -120,16 +155,19 @@ class _CompactShell extends StatelessWidget {
         appBar: tab == AppState.tabHome ? HomeHeader(zoneId: zoneId) : null,
         body: Stack(
           children: [
-            IndexedStack(
-              index: tab,
-              children: [
-                for (var i = 0; i < _ClientShellState._tabHomes.length; i++)
-                  _TabNavigator(
-                    navigatorKey: navKeys[i],
-                    home: _ClientShellState._tabHomes[i],
-                  ),
-              ],
-            ),
+            if (branchView != null)
+              Positioned.fill(child: branchView!)
+            else
+              IndexedStack(
+                index: tab,
+                children: [
+                  for (var i = 0; i < _ClientShellState._tabHomes.length; i++)
+                    _TabNavigator(
+                      navigatorKey: navKeys[i],
+                      home: _ClientShellState._tabHomes[i],
+                    ),
+                ],
+              ),
             if (showFloater)
               const Positioned(
                 bottom: 16,
@@ -198,6 +236,7 @@ class _WideShell extends StatelessWidget {
     required this.showFloater,
     required this.navKeys,
     required this.onSelect,
+    this.branchView,
   });
 
   final int tab;
@@ -206,6 +245,7 @@ class _WideShell extends StatelessWidget {
   final bool showFloater;
   final List<GlobalKey<NavigatorState>> navKeys;
   final void Function(int) onSelect;
+  final Widget? branchView;
 
   @override
   Widget build(BuildContext context) {
@@ -231,20 +271,23 @@ class _WideShell extends StatelessWidget {
                       : null,
                   body: Stack(
                     children: [
-                      IndexedStack(
-                        index: tab,
-                        children: [
-                          for (
-                            var i = 0;
-                            i < _ClientShellState._tabHomes.length;
-                            i++
-                          )
-                            _TabNavigator(
-                              navigatorKey: navKeys[i],
-                              home: _ClientShellState._tabHomes[i],
-                            ),
-                        ],
-                      ),
+                      if (branchView != null)
+                        Positioned.fill(child: branchView!)
+                      else
+                        IndexedStack(
+                          index: tab,
+                          children: [
+                            for (
+                              var i = 0;
+                              i < _ClientShellState._tabHomes.length;
+                              i++
+                            )
+                              _TabNavigator(
+                                navigatorKey: navKeys[i],
+                                home: _ClientShellState._tabHomes[i],
+                              ),
+                          ],
+                        ),
                       if (showFloater)
                         const Positioned(
                           left: 24,

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:kimchi_client/app/client_shell.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/state/app_state.dart';
+import 'support/fixtures.dart';
 
 /// En-tetes par onglet : header global uniquement sur l'Accueil, champ +
 /// filtre sur Recherche, grands titres sur Commandes/Favoris/Profil.
@@ -24,7 +25,7 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,
-        child: const MaterialApp(home: ClientShell()),
+        child: MaterialApp(home: withFeatureFixtures(ClientShell())),
       ),
     );
     await tester.pump();

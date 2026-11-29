@@ -11,6 +11,7 @@ import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
+import '../../app/navigation.dart';
 
 /// Checkout (s05 + s06) — portage de `checkout-flow.tsx` : identite invite
 /// (telephone → OTP), puis paiement prepaye mobile money (BR-03 mode 1).
@@ -947,7 +948,7 @@ class _SuccessView extends StatelessWidget {
               enabled: true,
               onTap: () {
                 final nav = Navigator.of(context, rootNavigator: true);
-                context.read<AppState>().goToTab(AppState.tabOrders);
+                openTab(context, AppState.tabOrders);
                 // Ferme checkout + panier pour atterrir sur l'onglet Commandes.
                 nav.popUntil((route) => route.isFirst);
               },

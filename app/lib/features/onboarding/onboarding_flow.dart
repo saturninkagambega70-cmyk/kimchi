@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/i18n/i18n.dart';
+import '../../core/models/models.dart';
 import '../../core/data/catalog.dart';
 import '../../core/state/app_state.dart';
+import '../../injection.dart';
+import '../catalog/presentation/bloc/zone_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/kimchi_mark.dart';
@@ -30,6 +35,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   _Step _step = _Step.welcome;
   String _zoneId = 'ouaga-2000';
 
+  /// Zones de l'API quand le composition root est disponible ; le catalogue
+  /// local sert de repli pour les tests/widgets isolés.
+  ZoneCubit? _zoneCubit;
+  StreamSubscription<ZoneState>? _zoneSubscription;
+  List<ClientZone> _zones = Catalog.zones;
+
   // Formulaire (email / mot de passe) — comme le web.
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -51,10 +62,25 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       (_) => TextEditingController(),
     );
     _digitFocus = List.generate(_otpLength, (_) => FocusNode());
+    if (sl.isRegistered<ZoneCubit>()) {
+      _zoneCubit = sl<ZoneCubit>()..load();
+      _zoneSubscription = _zoneCubit!.stream.listen((state) {
+        if (!mounted || state.zones.isEmpty) return;
+        setState(() {
+          _zones = state.zones
+              .map(
+                (z) => ClientZone(id: z.id, lat: z.centerLat, lng: z.centerLng),
+              )
+              .toList(growable: false);
+        });
+      });
+    }
   }
 
   @override
   void dispose() {
+    _zoneSubscription?.cancel();
+    _zoneCubit?.close();
     _cooldownTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
@@ -123,6 +149,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _finish() {
     context.read<AppState>().completeOnboarding();
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('/home');
+      return;
+    }
     final nav = Navigator.of(context);
     if (nav.canPop()) nav.pop();
   }
@@ -197,6 +228,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                   _Step.zone => _ZoneStep(
                     key: const ValueKey('zone'),
                     zoneId: _zoneId,
+                    zones: _zones,
                     onPick: _pickZone,
                     onCta: () => _go(_Step.phone),
                   ),
@@ -484,11 +516,13 @@ class _ZoneStep extends StatelessWidget {
   const _ZoneStep({
     super.key,
     required this.zoneId,
+    required this.zones,
     required this.onPick,
     required this.onCta,
   });
 
   final String zoneId;
+  final List<ClientZone> zones;
   final void Function(String) onPick;
   final VoidCallback onCta;
 
@@ -506,7 +540,7 @@ class _ZoneStep extends StatelessWidget {
             style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
           ),
           const SizedBox(height: 24),
-          for (final zone in Catalog.zones)
+          for (final zone in zones)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _ZoneOption(

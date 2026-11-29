@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/state/app_state.dart';
 import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
+import 'support/fixtures.dart';
 
 /// Sections info fiche restaurant (s17) : store avis + gating + affichage.
 /// Honnêteté : jamais d'avis seed, invités exclus, téléphone masqué si absent.
@@ -46,8 +47,10 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider.value(
         value: state,
-        child: const MaterialApp(
-          home: RestaurantScreen(restaurantId: 'rest_chez_awa'),
+        child: MaterialApp(
+          home: withFeatureFixtures(
+            const RestaurantScreen(restaurantId: 'rest_chez_awa'),
+          ),
         ),
       ),
     );

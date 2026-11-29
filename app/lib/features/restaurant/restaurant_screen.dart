@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/data/catalog.dart';
+import '../catalog/presentation/catalog_ui.dart';
+import 'presentation/bloc/restaurant_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
 import '../../core/state/app_state.dart';
@@ -28,17 +30,8 @@ class RestaurantScreen extends StatefulWidget {
 }
 
 class _RestaurantScreenState extends State<RestaurantScreen> {
-  String? _activeCategoryId;
   String _searchQuery = '';
   final _searchController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _activeCategoryId = Catalog.categoriesOf(
-      widget.restaurantId,
-    ).firstOrNull?.id;
-  }
 
   @override
   void dispose() {
@@ -48,19 +41,42 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = Catalog.restaurantById(widget.restaurantId);
-    if (restaurant == null) {
+    final blocState = context.watch<RestaurantBloc>().state;
+    if (blocState.status == RestaurantStatus.loading ||
+        blocState.status == RestaurantStatus.initial) {
+      return const Scaffold(
+        backgroundColor: KimchiColors.ivory,
+        body: Center(
+          child: CircularProgressIndicator(color: KimchiColors.primary),
+        ),
+      );
+    }
+    if (blocState.status == RestaurantStatus.failure ||
+        blocState.detail == null) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
         body: Center(
           child: EmptyState(
             icon: LucideIcons.store,
             title: t('client.detail.notFound'),
+            action: TextButton(
+              onPressed: () =>
+                  context.read<RestaurantBloc>().add(RestaurantRefreshed()),
+              child: Text(
+                t('auth.retry'),
+                style: const TextStyle(
+                  color: KimchiColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       );
     }
 
+    final detail = blocState.detail!;
+    final restaurant = restaurantToUi(detail.restaurant);
     final state = context.watch<AppState>();
     final covered = restaurant.zoneId == state.zoneId;
     if (!covered) {
@@ -75,10 +91,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       );
     }
 
-    final categories = Catalog.categoriesOf(restaurant.id);
-    final items = Catalog.itemsOfRestaurant(restaurant.id);
-    final openNow = restaurant.openNow(DateTime.now());
+    final categories = detail.categories.map(categoryToUi).toList();
+    final items = detail.items.map(itemToUi).toList();
+    // `openNow` est calculé par l'API — aucun statut inventé côté app.
+    final openNow = detail.restaurant.openNow;
     final zoneName = t('client.zones.${state.zoneId}');
+    final activeCategory =
+        blocState.activeCategoryId ?? categories.firstOrNull?.id;
 
     return Scaffold(
       backgroundColor: KimchiColors.ivory,
@@ -215,11 +234,12 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                     _MenuTabs(
                       categories: categories,
                       items: items,
-                      activeCategoryId: _activeCategoryId,
+                      activeCategoryId: activeCategory,
                       searchQuery: _searchQuery,
                       searchController: _searchController,
-                      onSelectCategory: (id) =>
-                          setState(() => _activeCategoryId = id),
+                      onSelectCategory: (id) => context
+                          .read<RestaurantBloc>()
+                          .add(MenuCategorySelected(id)),
                       onSearchChanged: (q) => setState(() => _searchQuery = q),
                     ),
                 ],

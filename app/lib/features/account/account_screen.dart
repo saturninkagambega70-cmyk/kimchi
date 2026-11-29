@@ -100,8 +100,7 @@ class AccountScreen extends StatelessWidget {
             _SectionHeader(
               title: t('account.favorites'),
               action: t('account.seeAll'),
-              onAction: () =>
-                  context.read<AppState>().goToTab(AppState.tabFavorites),
+              onAction: () => openTab(context, AppState.tabFavorites),
             ),
             const SizedBox(height: 12),
             if (favCount == 0)
@@ -110,8 +109,7 @@ class AccountScreen extends StatelessWidget {
                 title: t('account.emptyFavorites'),
                 hint: t('account.emptyFavoritesHint'),
                 action: t('account.explore'),
-                onAction: () =>
-                    context.read<AppState>().goToTab(AppState.tabHome),
+                onAction: () => openTab(context, AppState.tabHome),
               )
             else ...[
               for (final restaurant in previewRestaurants)
@@ -140,8 +138,7 @@ class AccountScreen extends StatelessWidget {
             _SectionHeader(
               title: t('account.history'),
               action: t('account.seeAll'),
-              onAction: () =>
-                  context.read<AppState>().goToTab(AppState.tabOrders),
+              onAction: () => openTab(context, AppState.tabOrders),
             ),
             const SizedBox(height: 12),
             if (recentOrders.isEmpty)
@@ -150,8 +147,7 @@ class AccountScreen extends StatelessWidget {
                 title: t('account.emptyHistory'),
                 hint: t('account.emptyHistoryHint'),
                 action: t('account.explore'),
-                onAction: () =>
-                    context.read<AppState>().goToTab(AppState.tabHome),
+                onAction: () => openTab(context, AppState.tabHome),
               )
             else
               for (final order in recentOrders)

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
-import '../../core/data/catalog.dart';
+import '../catalog/presentation/bloc/search_bloc.dart';
+import '../catalog/presentation/bloc/search_event.dart';
+import '../catalog/presentation/bloc/search_state.dart';
+import '../catalog/presentation/catalog_ui.dart';
 import '../../core/data/menu_browse.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
@@ -36,6 +40,16 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _openOnly = false;
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final zoneId = context.watch<AppState>().zoneId;
+    final bloc = context.read<SearchBloc>();
+    if (bloc.state.zoneId != zoneId) {
+      bloc.add(SearchZoneSelected(zoneId));
+    }
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     super.dispose();
@@ -43,17 +57,14 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final zoneRestaurants = Catalog.restaurants
-        .where((r) => r.zoneId == state.zoneId)
-        .toList();
+    final search = context.watch<SearchBloc>().state;
+    final zoneRestaurants = restaurantsToUi(search.restaurants);
     final listedRestaurants = _openOnly
         ? zoneRestaurants.where((r) => r.openNow(DateTime.now())).toList()
         : zoneRestaurants;
+    final allItems = search.items.map(itemToUi).toList();
     final q = _query.trim().toLowerCase();
     final hasQuery = q.isNotEmpty;
-    bool isOpenNow(String restaurantId) =>
-        Catalog.restaurantById(restaurantId)?.openNow(DateTime.now()) ?? false;
 
     final matchedRestaurants = hasQuery
         ? zoneRestaurants
@@ -62,11 +73,10 @@ class _SearchScreenState extends State<SearchScreen> {
               .toList()
         : <RestaurantModel>[];
     final matchedItems = hasQuery
-        ? Catalog.items
+        ? allItems
               .where(
                 (i) =>
                     zoneRestaurants.any((r) => r.id == i.restaurantId) &&
-                    (!_openOnly || isOpenNow(i.restaurantId)) &&
                     (i.name.toLowerCase().contains(q) ||
                         i.description.toLowerCase().contains(q)),
               )
@@ -90,7 +100,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 Expanded(
                   child: TextField(
                     controller: _controller,
-                    onChanged: (v) => setState(() => _query = v),
+                    onChanged: (v) {
+                      setState(() => _query = v);
+                      context.read<SearchBloc>().add(SearchChanged(v));
+                    },
                     style: const TextStyle(
                       fontSize: 14,
                       color: KimchiColors.ink,
@@ -117,6 +130,9 @@ class _SearchScreenState extends State<SearchScreen> {
                               onPressed: () {
                                 _controller.clear();
                                 setState(() => _query = '');
+                                context.read<SearchBloc>().add(
+                                  const SearchChanged(''),
+                                );
                               },
                             ),
                       filled: true,
@@ -145,6 +161,33 @@ class _SearchScreenState extends State<SearchScreen> {
               ],
             ),
             const SizedBox(height: 20),
+
+            if (search.status == SearchStatus.loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 32),
+                child: Center(
+                  child: CircularProgressIndicator(color: KimchiColors.primary),
+                ),
+              ),
+            if (search.status == SearchStatus.failure)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: EmptyState(
+                  icon: LucideIcons.alertCircle,
+                  title: t('auth.errors.network'),
+                  action: TextButton(
+                    onPressed: () =>
+                        context.read<SearchBloc>().add(const SearchRefreshed()),
+                    child: Text(
+                      t('auth.retry'),
+                      style: const TextStyle(
+                        color: KimchiColors.primary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
 
             if (!hasQuery) ...[
               Text(t('client.search.browseAll'), style: KimchiTheme.h2),
@@ -326,7 +369,10 @@ class _SearchItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = Catalog.restaurantById(item.restaurantId);
+    final names = <String, String>{
+      for (final r in context.watch<SearchBloc>().state.restaurants)
+        r.id: r.name,
+    };
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -353,7 +399,10 @@ class _SearchItemTile extends StatelessWidget {
                       color: KimchiColors.ink,
                     ),
                   ),
-                  Text(restaurant?.name ?? '', style: KimchiTheme.caption),
+                  Text(
+                    names[item.restaurantId] ?? '',
+                    style: KimchiTheme.caption,
+                  ),
                 ],
               ),
             ),

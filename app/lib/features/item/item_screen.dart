@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/data/catalog.dart';
+import '../catalog/presentation/catalog_ui.dart';
+import '../restaurant/presentation/bloc/item_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
 import '../../core/state/app_state.dart';
@@ -57,19 +59,41 @@ class _ItemScreenState extends State<ItemScreen> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AppState>();
-    final item = Catalog.itemById(widget.itemId);
-    if (item == null) {
+    final blocState = context.watch<ItemBloc>().state;
+    if (blocState.status == ItemStatus.loading ||
+        blocState.status == ItemStatus.initial) {
+      return const Scaffold(
+        backgroundColor: KimchiColors.ivory,
+        body: Center(
+          child: CircularProgressIndicator(color: KimchiColors.primary),
+        ),
+      );
+    }
+    if (blocState.status == ItemStatus.failure || blocState.detail == null) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
         body: Center(
           child: EmptyState(
             icon: LucideIcons.utensilsCrossed,
             title: t('client.detail.notFound'),
+            action: TextButton(
+              onPressed: () =>
+                  context.read<ItemBloc>().add(ItemOpened(widget.itemId)),
+              child: Text(
+                t('auth.retry'),
+                style: const TextStyle(
+                  color: KimchiColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       );
     }
-    final restaurant = Catalog.restaurantById(item.restaurantId)!;
+    final detail = blocState.detail!;
+    final item = itemToUi(detail.item);
+    final restaurant = restaurantToUi(detail.restaurant);
 
     return Scaffold(
       backgroundColor: KimchiColors.ivory,

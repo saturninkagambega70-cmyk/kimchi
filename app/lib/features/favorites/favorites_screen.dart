@@ -63,8 +63,7 @@ class FavoritesScreen extends StatelessWidget {
                 title: t('account.emptyFavorites'),
                 hint: t('account.emptyFavoritesHint'),
                 action: PressScale(
-                  onTap: () =>
-                      context.read<AppState>().goToTab(AppState.tabHome),
+                  onTap: () => openTab(context, AppState.tabHome),
                   child: Container(
                     height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 24),

@@ -10,6 +10,7 @@ import '../../core/i18n/i18n.dart';
 import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
+import '../../app/navigation.dart';
 
 /// Inscription compte inline (profil) — portage de `account-signup.tsx`.
 class AccountSignup extends StatefulWidget {
@@ -316,7 +317,7 @@ class _AccountSignupState extends State<AccountSignup> {
         ),
         const SizedBox(height: 8),
         PressScale(
-          onTap: () => context.read<AppState>().goToTab(AppState.tabHome),
+          onTap: () => openTab(context, AppState.tabHome),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(

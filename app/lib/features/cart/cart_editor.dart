@@ -130,7 +130,7 @@ class CartLinesEditor extends StatelessWidget {
             if (id != null) {
               pushInShell(context, RestaurantScreen(restaurantId: id));
             } else {
-              state.goToTab(AppState.tabSearch);
+              openTab(context, AppState.tabSearch);
             }
           },
           child: Text(
