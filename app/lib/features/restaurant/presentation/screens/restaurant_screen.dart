@@ -206,7 +206,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                           Expanded(
                             child: Text(
                               t('client.detail.closedBanner', {
-                                'hours': '8h à 22h',
+                                'hours': _hoursRange(restaurant),
                               }),
                               style: const TextStyle(
                                 fontSize: 12,
@@ -476,6 +476,18 @@ class _GlassBackButton extends StatelessWidget {
 }
 
 /// Chip statut — pastel vert si ouvert, pastel rouge si fermé, dot fixe.
+String _hoursRange(RestaurantModel restaurant) {
+  String hour(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+
+  return '${hour(restaurant.openHourMinutes)}'
+      '${t('client.detail.hoursSeparator')}'
+      '${hour(restaurant.closeHourMinutes)}';
+}
+
 class _StatusChip extends StatelessWidget {
   const _StatusChip({required this.open});
 
@@ -941,8 +953,8 @@ class _MenuTabs extends StatelessWidget {
                   color: KimchiColors.inkSoft,
                 ),
                 const SizedBox(height: 8),
-                const Text(
-                  'Aucun plat ne correspond à votre recherche',
+                Text(
+                  t('client.detail.searchEmptyTitle'),
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -950,7 +962,7 @@ class _MenuTabs extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Essayez un autre terme ou explorez les catégories',
+                  t('client.detail.searchEmptyHint'),
                   style: TextStyle(
                     fontSize: 12,
                     color: KimchiColors.inkSoft.withValues(alpha: 0.8),

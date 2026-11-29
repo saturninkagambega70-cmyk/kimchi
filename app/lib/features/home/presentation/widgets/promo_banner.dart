@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/i18n/i18n.dart';
+
 class KimchiPromoBanner extends StatelessWidget {
   final int restaurantCount;
   final VoidCallback onTap;
@@ -38,7 +40,7 @@ class KimchiPromoBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Tag "BON APPÉTIT"
+                // Tag localisé (titre du catalogue)
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -48,8 +50,8 @@ class KimchiPromoBanner extends StatelessWidget {
                     color: const Color(0xFFFDECE9),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: const Text(
-                    'BON APPÉTIT',
+                  child: Text(
+                    t('client.home.greeting').toUpperCase(),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -64,7 +66,11 @@ class KimchiPromoBanner extends StatelessWidget {
                 FractionallySizedBox(
                   widthFactor: 0.50,
                   child: Text(
-                    "$restaurantCount restaurants près de chez vous",
+                    restaurantCount == 1
+                        ? t('client.home.bannerNearbyOne')
+                        : t('client.home.bannerNearbyMany', {
+                            'count': restaurantCount,
+                          }),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
