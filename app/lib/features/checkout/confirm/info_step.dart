@@ -1,13 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../../app/navigation.dart';
 import '../../../core/data/catalog.dart';
 import '../../../core/domain/delivery.dart';
 import '../../../core/i18n/i18n.dart';
-import '../../../core/models/models.dart';
-import '../../../core/state/app_state.dart';
+import '../../../core/models/models.dart' hide CartLine;
+import '../../cart/cart.dart';
+import '../presentation/bloc/delivery_cubit.dart'
+    show DeliveryCubit, FulfillmentMode;
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/money.dart';
 import '../../../widgets/restaurant_card.dart';
@@ -61,11 +63,10 @@ class InfoStep extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final ids = state.cartRestaurantIds;
-    final anyDelivery = ids.any(
-      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
-    );
+    final cart = context.watch<CartCubit>().state;
+    final delivery = context.watch<DeliveryCubit>().state;
+    final ids = cart.restaurantIds;
+    final anyDelivery = delivery.restaurantIdsNeedingPin(ids).isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -136,8 +137,8 @@ class InfoStep extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         ConfirmPriceSummary(
-          subtotalXof: state.grandTotalXof,
-          feesByRestaurant: {for (final id in ids) id: state.feeFor(id)},
+          subtotalXof: cart.subtotalXof,
+          feesByRestaurant: {for (final id in ids) id: delivery.feeFor(id)},
         ),
       ],
     );
@@ -161,11 +162,12 @@ class _GroupBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final cart = context.watch<CartCubit>().state;
+    final delivery = context.watch<DeliveryCubit>().state;
     final restaurant = Catalog.restaurantById(restaurantId)!;
-    final fulfillment = state.fulfillmentOf(restaurantId);
+    final fulfillment = delivery.fulfillmentOf(restaurantId);
     final isDelivery = fulfillment == FulfillmentMode.delivery;
-    final fee = state.deliveryFees[restaurantId];
+    final fee = delivery.fees[restaurantId];
     final decision = this.decision;
 
     return Column(
@@ -173,7 +175,7 @@ class _GroupBlock extends StatelessWidget {
       children: [
         _OrderRecapCard(
           restaurant: restaurant,
-          lines: state.linesByRestaurant(restaurantId),
+          lines: cart.linesByRestaurant(restaurantId),
         ),
         const SizedBox(height: 12),
         _StatusBanner(restaurant: restaurant),

@@ -5,7 +5,7 @@ import '../../core/theme/kimchi_icons.dart';
 import '../../core/data/catalog.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
-import '../../core/state/app_state.dart';
+import '../checkout/presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../injection.dart';
@@ -354,14 +354,14 @@ class _PayCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final delivery = context.watch<DeliveryCubit>().state;
     final cart = context.watch<CartCubit>().state;
     final feesKnown =
-        state.deliveryPin != null &&
-        cart.restaurantIds.every((id) => state.deliveryFees.containsKey(id));
+        delivery.pin != null &&
+        cart.restaurantIds.every((id) => delivery.decisions.containsKey(id));
     final total =
         cart.subtotalXof +
-        cart.restaurantIds.fold<int>(0, (sum, id) => sum + state.feeFor(id));
+        cart.restaurantIds.fold<int>(0, (sum, id) => sum + delivery.feeFor(id));
     final label = feesKnown
         ? t('client.orders.payOrder', {'total': formatXof(total)})
         : t('client.orders.payFoodOnly', {
@@ -420,7 +420,7 @@ class _RecapGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final delivery = context.watch<DeliveryCubit>().state;
     final cart = context.watch<CartCubit>().state;
     final restaurant = Catalog.restaurantById(restaurantId);
     return Column(
@@ -500,7 +500,7 @@ class _RecapGroup extends StatelessWidget {
               ),
             ),
             Text(
-              formatXof(state.feeFor(restaurantId)),
+              formatXof(delivery.feeFor(restaurantId)),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,

@@ -3,11 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/domain/phone.dart';
 import '../../core/i18n/i18n.dart';
-import '../../core/state/app_state.dart';
+import '../../app/shell_cubit.dart';
+import '../checkout/presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
 import '../../app/navigation.dart';
@@ -83,7 +84,9 @@ class _AccountSignupState extends State<AccountSignup> {
     setState(() => _verifying = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    context.read<AppState>().signIn(_e164 ?? '+22670000000');
+    // OTP de prototype : aucun compte réel n'est créé ici. On retient seulement
+    // le numéro comme contact de livraison (BR-09 : l'invité peut commander).
+    context.read<DeliveryCubit>().setContactPhone(_e164 ?? '+22670000000');
     setState(() {
       _verifying = false;
       _step = _SignupStep.done;
@@ -317,7 +320,7 @@ class _AccountSignupState extends State<AccountSignup> {
         ),
         const SizedBox(height: 8),
         PressScale(
-          onTap: () => openTab(context, AppState.tabHome),
+          onTap: () => openTab(context, ShellCubit.tabHome),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(

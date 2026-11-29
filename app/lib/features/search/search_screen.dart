@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
@@ -13,7 +12,6 @@ import '../../core/data/menu_browse.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
@@ -42,7 +40,7 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final zoneId = context.watch<AppState>().zoneId;
+    final zoneId = currentZoneId();
     final bloc = context.read<SearchBloc>();
     if (bloc.state.zoneId != zoneId) {
       bloc.add(SearchZoneSelected(zoneId));

@@ -1,38 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:kimchi_client/core/data/catalog.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/core/state/app_state.dart';
+import 'package:kimchi_client/features/cart/cart.dart';
 import 'package:kimchi_client/features/checkout/confirm/address_map_screen.dart';
 import 'package:kimchi_client/features/checkout/confirm/checkout_widgets.dart';
 import 'package:kimchi_client/features/checkout/confirm/confirm_tunnel.dart';
 
+import 'support/app_harness.dart';
+
 /// Tunnel de confirmation multi-restos : pin partagé, fulfillment par groupe,
 /// CTA contextuel, bascule vers le CheckoutFlow existant.
-Future<AppState> _pumpTunnel(
+Future<AppHarness> _pumpTunnel(
   WidgetTester tester, {
   bool twoGroups = false,
 }) async {
   tester.view.physicalSize = const Size(360, 800);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final state = AppState();
-  state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-  if (twoGroups) {
-    // Jus de gingembre (600) < min Baobab (1 500) : groupe sous le minimum.
-    state.addLine(Catalog.itemById('item_baobab_gingembre')!);
-  }
+  final lines = <CartLine>[
+    cartLineFromMenuItem(Catalog.itemById('item_awa_riz_gras')!),
+    if (twoGroups)
+      // Jus de gingembre (600) < min Baobab (1 500) : groupe sous le minimum.
+      cartLineFromMenuItem(Catalog.itemById('item_baobab_gingembre')!),
+  ];
+  final cart = CartCubit(
+    storage: InMemoryCartStorage(),
+    initialState: CartState(lines: lines),
+  );
+  final harness = AppHarness(cart: cart);
+  harness.registerGlobals();
   await tester.pumpWidget(
-    ChangeNotifierProvider.value(
-      value: state,
-      child: const MaterialApp(home: ConfirmTunnel()),
+    harness.wrap(
+      const MaterialApp(home: ConfirmTunnel()),
+      featureFixtures: false,
     ),
   );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 100));
   while (tester.takeException() != null) {}
-  return state;
+  return harness;
 }
 
 Future<void> _placePin(WidgetTester tester) async {
@@ -67,10 +74,10 @@ Future<void> _fillContact(WidgetTester tester) async {
   await tester.pump();
 }
 
-Future<void> _drain(WidgetTester tester, AppState state) async {
+Future<void> _drain(WidgetTester tester, AppHarness harness) async {
   await tester.pump(const Duration(seconds: 2));
   while (tester.takeException() != null) {}
-  state.dispose();
+  await harness.dispose();
 }
 
 void main() {
@@ -80,7 +87,7 @@ void main() {
   });
 
   testWidgets('CTA : pin puis contact puis paiement', (tester) async {
-    final state = await _pumpTunnel(tester);
+    final harness = await _pumpTunnel(tester);
 
     // 1. Livraison (défaut) sans pin -> demande le repère carte.
     expect(find.text(t('client.confirm.ctaPlacePin')), findsWidgets);
@@ -92,7 +99,7 @@ void main() {
     // 3. Contact valide -> CTA actif vers le paiement.
     await _fillContact(tester);
     expect(find.text(t('client.confirm.ctaContinue')), findsOneWidget);
-    expect(state.contactPhone, '70123456');
+    expect(harness.delivery.state.contactPhone, '70123456');
 
     // 4. CTA actif -> pousse le CheckoutFlow (porte identité).
     await tester.tap(find.text(t('client.confirm.ctaContinue')));
@@ -100,13 +107,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     while (tester.takeException() != null) {}
     expect(find.text(t('client.checkout.title')), findsOneWidget);
-    await _drain(tester, state);
+    await _drain(tester, harness);
   });
 
   testWidgets('2 groupes : fees par resto, CTA bloqué si min manque', (
     tester,
   ) async {
-    final state = await _pumpTunnel(tester, twoGroups: true);
+    final harness = await _pumpTunnel(tester, twoGroups: true);
 
     // Deux blocs fulfillment (un par groupe).
     expect(find.text(t('client.confirm.deliveryTitle')), findsNWidgets(2));
@@ -115,7 +122,15 @@ void main() {
     await tester.pump();
 
     // Baobab : 1 plat sous le min (1 500) -> CTA inactif.
-    expect(state.groupValid('rest_le_baobab'), isFalse);
+    expect(
+      harness.delivery.groupValid(
+        'rest_le_baobab',
+        subtotalXof: harness.cart.state.subtotalXofByRestaurant(
+          'rest_le_baobab',
+        ),
+      ),
+      isFalse,
+    );
     final cta = find.text(t('client.confirm.ctaContinue'));
     expect(cta, findsOneWidget);
     await tester.tap(cta);
@@ -126,11 +141,11 @@ void main() {
 
     // Repère + fee du groupe livré visibles.
     expect(find.textContaining('FCFA'), findsWidgets);
-    await _drain(tester, state);
+    await _drain(tester, harness);
   });
 
   testWidgets('Retrait : pas de bloc adresse, frais masques', (tester) async {
-    final state = await _pumpTunnel(tester);
+    final harness = await _pumpTunnel(tester);
     await tester.tap(find.text(t('client.confirm.pickupTitle')));
     await tester.pump();
     // Pas de carte ni de repère en Retrait.
@@ -138,6 +153,6 @@ void main() {
     expect(find.text(t('client.confirm.addressTitle')), findsNothing);
     // Le résumé masque les frais de livraison en Retrait.
     expect(find.text(t('client.cart.fee')), findsNothing);
-    await _drain(tester, state);
+    await _drain(tester, harness);
   });
 }

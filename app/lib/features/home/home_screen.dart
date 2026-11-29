@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../app/item_routes.dart';
 import '../../core/data/catalog.dart';
@@ -13,7 +12,6 @@ import '../cart/cart.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
@@ -25,6 +23,7 @@ import '../../widgets/stagger.dart';
 import '../categories/category_screen.dart';
 import 'widgets/promo_banner.dart';
 import '../../app/navigation.dart';
+import '../../app/shell_cubit.dart';
 
 /// Home client — portage de `home/page.tsx` : salutation chaleureuse, pilule de
 /// recherche vers la recherche, rail d'icones de categories arrondies (les 3
@@ -42,7 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final zoneId = context.watch<AppState>().zoneId;
+    final zoneId = currentZoneId();
     final bloc = context.read<CatalogBloc>();
     if (bloc.state.zoneId != zoneId) {
       bloc.add(CatalogZoneSelected(zoneId));
@@ -84,10 +83,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final catalog = context.watch<CatalogBloc>().state;
     final cards = restaurantsToUi(
-      catalog.restaurants.where((r) => r.zoneId == state.zoneId),
+      catalog.restaurants.where((r) => r.zoneId == currentZoneId()),
       zones: catalog.zones,
     );
     final uiItems = catalog.items.map(itemToUi).toList();
@@ -164,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen> {
               index: 0,
               child: KimchiPromoBanner(
                 restaurantCount: cards.length,
-                onTap: () => openTab(context, AppState.tabSearch),
+                onTap: () => openTab(context, ShellCubit.tabSearch),
               ),
             ),
             const SizedBox(height: 20),
@@ -173,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
             Stagger(
               index: 1,
               child: PressScale(
-                onTap: () => openTab(context, AppState.tabSearch),
+                onTap: () => openTab(context, ShellCubit.tabSearch),
                 child: Container(
                   height: 50,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -253,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      _SeeAllLink(tab: AppState.tabOrders),
+                      _SeeAllLink(tab: ShellCubit.tabOrders),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -332,7 +330,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             ],
                           ),
                         ),
-                        const _SeeAllLink(tab: AppState.tabSearch),
+                        const _SeeAllLink(tab: ShellCubit.tabSearch),
                       ],
                     ),
                     const SizedBox(height: 12),

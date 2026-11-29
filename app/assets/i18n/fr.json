@@ -451,6 +451,20 @@
         "missingFields": "Tous les champs sont requis.",
         "emailTaken": "Cette adresse e-mail est déjà utilisée."
       }
+    },
+    "overview": {
+      "title": "Vue densemble",
+      "restaurants": "Restaurants",
+      "menuItems": "Plats au menu",
+      "users": "Comptes",
+      "ordersByStatus": "Commandes par statut",
+      "deliveredRevenue": "Chiffre daffaires livré",
+      "refresh": "Actualiser",
+      "loading": "Chargement de la vue densemble…",
+      "error": "Impossible de charger la vue densemble — réessayez.",
+      "restaurantUpdated": "Restaurant mis à jour.",
+      "acceptingOrders": "Accepte les commandes",
+      "minOrderXof": "Commande minimale (FCFA)"
     }
   },
   "restaurant": {
@@ -676,6 +690,17 @@
         "description": "Votre restaurant ne peut pas recevoir de commandes sans plat au menu.",
         "action": "Ajouter vos plats"
       }
+    },
+    "space": {
+      "title": "Espace restaurant",
+      "orders": "Commandes à traiter",
+      "status": "Statut du restaurant",
+      "acceptingOrders": "Réception des commandes ouverte",
+      "acceptingOrdersOff": "Réception des commandes fermée",
+      "update": "Mettre à jour",
+      "updated": "Statut mis à jour.",
+      "error": "Impossible de charger lespace restaurant — réessayez.",
+      "transition": "Statut de commande mis à jour."
     }
   },
   "company": {
@@ -790,7 +815,19 @@
     "guestBannerHint": "Synchronisez favoris et commandes sur ce téléphone.",
     "reorder": "Commander à nouveau",
     "report": "Signaler un problème",
-    "rate": "Noter"
+    "rate": "Noter",
+    "addressesAdd": "Ajouter une adresse",
+    "addressesEdit": "Modifier ladresse",
+    "addressesLabel": "Libellé",
+    "addressesLine": "Repère / adresse",
+    "addressesZone": "Zone",
+    "addressesSave": "Enregistrer",
+    "addressesCancel": "Annuler",
+    "addressesDelete": "Supprimer",
+    "addressesSaved": "Adresse enregistrée.",
+    "addressesUpdated": "Adresse mise à jour.",
+    "addressesRemoved": "Adresse supprimée.",
+    "addressesError": "Impossible denregistrer cette adresse — réessayez."
   },
   "pro": {
     "landing": {

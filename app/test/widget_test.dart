@@ -2,9 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/data/catalog.dart';
 import 'package:kimchi_client/core/domain/delivery.dart';
 import 'package:kimchi_client/core/domain/phone.dart';
-import 'package:kimchi_client/core/models/models.dart';
-import 'package:kimchi_client/core/state/app_state.dart';
 import 'package:kimchi_client/core/utils/money.dart';
+import 'package:kimchi_client/features/account/data/profile_storage.dart';
+import 'package:kimchi_client/features/account/presentation/bloc/account_bloc.dart';
+import 'package:kimchi_client/features/account/presentation/bloc/account_event.dart';
+import 'package:kimchi_client/features/account/presentation/bloc/account_state.dart';
+import 'package:kimchi_client/features/cart/cart.dart';
+import 'package:kimchi_client/features/checkout/presentation/bloc/delivery_cubit.dart';
+
+import 'support/app_harness.dart';
 
 void main() {
   test('formatXof — portage exact du web (restaurant.test.ts)', () {
@@ -27,67 +33,49 @@ void main() {
     expect(maskPhone('+22670123456'), '+226 70••••56');
   });
 
-  test('addLine merges quantity and keeps a new note', () {
-    final state = AppState();
-    addTearDown(state.dispose);
+  test('CartCubit.add fusionne quantité et conserve une nouvelle note', () {
+    final cart = CartCubit(storage: InMemoryCartStorage());
+    addTearDown(cart.close);
     final item = Catalog.itemById('item_awa_riz_gras')!;
-    state.addLine(item, note: 'sans oignon');
-    state.addLine(item, quantity: 2);
-    expect(state.cartCount, 3);
-    expect(state.cartLines.single.note, 'sans oignon');
-    state.addLine(item, note: 'bien cuit');
-    expect(state.cartLines.single.note, 'bien cuit');
+    cart.add(cartLineFromMenuItem(item, note: 'sans oignon'));
+    cart.add(cartLineFromMenuItem(item, quantity: 2));
+    expect(cart.state.itemCount, 3);
+    expect(cart.state.lines.single.note, 'sans oignon');
+    cart.add(cartLineFromMenuItem(item, note: 'bien cuit'));
+    expect(cart.state.lines.single.note, 'bien cuit');
   });
 
   test('multi-restos : ajout sans vidage, groupes + cumuls (int XOF)', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-    state.addLine(Catalog.itemById('item_baobab_poulet_braise')!);
-    expect(state.cartRestaurantIds, ['rest_chez_awa', 'rest_le_baobab']);
-    expect(state.cartLines, hasLength(2));
-    expect(state.totalItemCount, 2);
-    expect(state.subtotalXofByRestaurant('rest_chez_awa'), 2500);
-    expect(state.grandTotalXof, greaterThan(2500));
-  });
-
-  test('setLineNote can clear a note', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    final item = Catalog.itemById('item_awa_bissap')!;
-    state.addLine(item, note: 'glace');
-    state.setLineNote(item.id, '');
-    expect(state.cartLines.single.note, isNull);
-  });
-
-  test('placeOrders vide le panier : N commandes, fees propres', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-    state.addLine(Catalog.itemById('item_baobab_poulet_braise')!);
-    state.confirmDeliveryLocation(lat: 12.3714, lng: -1.5197);
-    final created = state.placeOrders(
-      paymentMode: PaymentMode.prepaidOrange,
-      addressHint: 'portail rouge',
+    final cart = CartCubit(storage: InMemoryCartStorage());
+    addTearDown(cart.close);
+    cart.add(cartLineFromMenuItem(Catalog.itemById('item_awa_riz_gras')!));
+    cart.add(
+      cartLineFromMenuItem(Catalog.itemById('item_baobab_poulet_braise')!),
     );
-    expect(created, hasLength(2));
-    expect(created.map((o) => o.restaurantId), [
-      'rest_chez_awa',
-      'rest_le_baobab',
-    ]);
-    expect(created.every((o) => o.status == OrderStatus.placed), isTrue);
-    expect(created.first.addressHint, 'portail rouge');
-    expect(created.first.totalXof, 2500 + 1000);
-    expect(state.cartEmpty, isTrue);
-    expect(state.lastPaymentProvider, PaymentMode.prepaidOrange);
+    expect(cart.state.restaurantIds, ['rest_chez_awa', 'rest_le_baobab']);
+    expect(cart.state.lines, hasLength(2));
+    expect(cart.state.itemCount, 2);
+    expect(cart.state.subtotalXofByRestaurant('rest_chez_awa'), 2500);
+    expect(cart.state.subtotalXof, greaterThan(2500));
+  });
+
+  test('CartCubit.setNote peut effacer une note', () {
+    final cart = CartCubit(storage: InMemoryCartStorage());
+    addTearDown(cart.close);
+    final item = Catalog.itemById('item_awa_bissap')!;
+    cart.add(cartLineFromMenuItem(item, note: 'glace'));
+    cart.setNote(item.id, '');
+    expect(cart.state.lines.single.note, isNull);
   });
 
   test('checkoutSummary : cumuls int, min par groupe, fee 0 sans pin', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-    state.addLine(Catalog.itemById('item_baobab_gingembre')!);
-    final summary = state.checkoutSummary;
+    final delivery = DeliveryCubit();
+    addTearDown(delivery.close);
+    final lines = [
+      cartLineFromMenuItem(Catalog.itemById('item_awa_riz_gras')!),
+      cartLineFromMenuItem(Catalog.itemById('item_baobab_gingembre')!),
+    ];
+    final summary = delivery.checkoutSummaryFor(lines);
     expect(summary.groups, hasLength(2));
     expect(summary.totalItemsCount, 2);
     expect(summary.totalFoodXof, 2500 + 600);
@@ -95,44 +83,70 @@ void main() {
     expect(summary.grandTotalXof, 3100);
     // Gingembre (600) < min Baobab (1 500).
     expect(summary.allMinOrdersMet, isFalse);
-    state.confirmDeliveryLocation(lat: 12.3714, lng: -1.5197);
-    final withFees = state.checkoutSummary;
+
+    delivery.confirmDeliveryLocation(
+      lat: 12.3714,
+      lng: -1.5197,
+      restaurantIds: const ['rest_chez_awa', 'rest_le_baobab'],
+    );
+    final withFees = delivery.checkoutSummaryFor(lines);
     expect(withFees.totalDeliveryFeeXof, 2000);
     expect(withFees.grandTotalXof, 3100 + 2000);
   });
 
   test('confirmDeliveryLocation — in-zone pin sets fee gate', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-    // Centre Chez Awa (seed) — distance ~0 → 1 000 FCFA.
-    final decisions = state.confirmDeliveryLocation(
+    final delivery = DeliveryCubit();
+    addTearDown(delivery.close);
+    final decisions = delivery.confirmDeliveryLocation(
       lat: 12.3714,
       lng: -1.5197,
       landmark: 'portail rouge',
+      restaurantIds: const ['rest_chez_awa'],
     );
     expect(decisions['rest_chez_awa'], isA<DeliveryDeliverable>());
-    expect(state.deliveryGateSatisfied, isTrue);
-    expect(state.deliveryFees['rest_chez_awa'], 1000);
-    expect(state.deliveryLandmark, 'portail rouge');
+    expect(
+      delivery.deliveryGateSatisfied([
+        cartLineFromMenuItem(Catalog.itemById('item_awa_riz_gras')!),
+      ]),
+      isTrue,
+    );
+    expect(delivery.state.fees['rest_chez_awa'], 1000);
+    expect(delivery.state.landmark, 'portail rouge');
   });
 
   test('confirmDeliveryLocation — far pin is blocked', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.addLine(Catalog.itemById('item_awa_riz_gras')!);
-    final decisions = state.confirmDeliveryLocation(lat: 13.5, lng: -2.0);
+    final delivery = DeliveryCubit();
+    addTearDown(delivery.close);
+    final decisions = delivery.confirmDeliveryLocation(
+      lat: 13.5,
+      lng: -2.0,
+      restaurantIds: const ['rest_chez_awa'],
+    );
     expect(decisions['rest_chez_awa'], isA<DeliveryBlocked>());
-    expect(state.deliveryGateSatisfied, isFalse);
+    expect(
+      delivery.deliveryGateSatisfied([
+        cartLineFromMenuItem(Catalog.itemById('item_awa_riz_gras')!),
+      ]),
+      isFalse,
+    );
   });
 
-  test('updateAccountName ignores too-short names', () {
-    final state = AppState();
-    addTearDown(state.dispose);
-    state.signIn('+22670123456');
-    state.updateAccountName('A');
-    expect(state.accountName, isNull);
-    state.updateAccountName('Awa');
-    expect(state.accountName, 'Awa');
-  });
+  test(
+    'AccountBloc : un nom vide est refusé, un nom valide est persisté',
+    () async {
+      final profile = InMemoryProfileStorage();
+      final bloc = AccountBloc(
+        addresses: InMemoryAddressRepository(),
+        profile: profile,
+      );
+      addTearDown(bloc.close);
+      bloc.add(const AccountNameChanged(''));
+      await bloc.stream.firstWhere((s) => s.failure != null);
+      expect(bloc.state.status, AccountStatus.failure);
+
+      bloc.add(const AccountNameChanged('Awa'));
+      await bloc.stream.firstWhere((s) => s.displayName == 'Awa');
+      expect(await profile.readName(), 'Awa');
+    },
+  );
 }

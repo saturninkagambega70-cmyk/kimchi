@@ -1,24 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../app/client_shell.dart';
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
+import '../../app/shell_cubit.dart';
 import '../../core/data/catalog.dart';
 import '../../core/domain/phone.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/layout/kimchi_layout.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
+import '../auth/domain/entities/auth_session.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import '../favorites/presentation/bloc/favorites_bloc.dart';
 import '../orders/order_detail_screen.dart';
 import '../orders/widgets/order_views.dart';
+import '../orders/domain/entities/order.dart';
+import '../orders/presentation/bloc/orders_bloc.dart';
+import '../orders/presentation/order_view_adapters.dart';
 import '../restaurant/restaurant_screen.dart';
 import 'help_screen.dart';
 import 'partner_signup_screen.dart';
+import 'presentation/bloc/account_bloc.dart';
+import 'presentation/bloc/account_event.dart';
+import 'presentation/screens/addresses_screen.dart';
 import '../onboarding/onboarding_flow.dart';
 
 /// Compte/Profil — portage de `account/page.tsx` : identite, favoris, historique,
@@ -28,21 +38,43 @@ class AccountScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final accountState = context.watch<AccountBloc>().state;
+    final favorites = context.watch<FavoritesBloc>().state;
+    final ordersState = context.watch<OrdersBloc>().state;
+    final authState = context.watch<AuthBloc>().state;
+    final shell = context.watch<ShellCubit>();
+
+    // AuthBloc fait foi pour la session (invité, rôle, logout). AccountBloc
+    // fournit uniquement le nom saisi localement et les adresses scopées.
+    final authUser = authState.user;
+    final isGuest = authUser == null;
+    void goTab(int index) {
+      if (shell.state != index) openTab(context, index);
+    }
+
     final favoriteRestaurants = Catalog.restaurants
-        .where((r) => state.isFavoriteRestaurant(r.id))
+        .where((r) => favorites.isRestaurantFavorite(r.id))
         .toList();
     final favoriteDishes = Catalog.items
-        .where((i) => state.isFavoriteDish(i.id))
+        .where((i) => favorites.isDishFavorite(i.id))
         .toList();
     final favCount = favoriteRestaurants.length + favoriteDishes.length;
-    final recentOrders = state.orders.take(3).toList();
-    final landmarks = state.orders
-        .map((o) => o.addressHint)
+    final recentOrders = ordersState.orders.take(3).toList();
+    // Adresses enregistrées d'abord ; à défaut, repères réels des commandes.
+    final storedLandmarks = accountState.addresses
+        .map((address) => address.line.trim())
+        .where((line) => line.isNotEmpty);
+    final orderLandmarks = ordersState.orders
+        .map((order) => order.address)
         .whereType<String>()
-        .where((s) => s.isNotEmpty)
-        .toSet()
-        .toList();
+        .where((line) => line.trim().isNotEmpty)
+        .map((line) => line.trim());
+    final landmarks =
+        (storedLandmarks.isNotEmpty ? storedLandmarks : orderLandmarks)
+            .toSet()
+            .toList();
+    final lastPaymentKey =
+        ordersState.orders.firstOrNull?.paymentMethod.labelKey;
     final previewRestaurants = favoriteRestaurants.take(2).toList();
     final dishSlots = 2 - previewRestaurants.length;
     final previewDishes = dishSlots > 0
@@ -92,15 +124,18 @@ class AccountScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 20),
-            if (state.isGuest)
+            if (isGuest)
               const _GuestCard()
             else
-              _ProfileCard(state: state),
+              _ProfileCard(
+                user: authUser,
+                displayName: accountState.displayName,
+              ),
             const SizedBox(height: 24),
             _SectionHeader(
               title: t('account.favorites'),
               action: t('account.seeAll'),
-              onAction: () => openTab(context, AppState.tabFavorites),
+              onAction: () => goTab(ShellCubit.tabFavorites),
             ),
             const SizedBox(height: 12),
             if (favCount == 0)
@@ -109,7 +144,7 @@ class AccountScreen extends StatelessWidget {
                 title: t('account.emptyFavorites'),
                 hint: t('account.emptyFavoritesHint'),
                 action: t('account.explore'),
-                onAction: () => openTab(context, AppState.tabHome),
+                onAction: () => goTab(ShellCubit.tabHome),
               )
             else ...[
               for (final restaurant in previewRestaurants)
@@ -138,7 +173,7 @@ class AccountScreen extends StatelessWidget {
             _SectionHeader(
               title: t('account.history'),
               action: t('account.seeAll'),
-              onAction: () => openTab(context, AppState.tabOrders),
+              onAction: () => goTab(ShellCubit.tabOrders),
             ),
             const SizedBox(height: 12),
             if (recentOrders.isEmpty)
@@ -147,7 +182,7 @@ class AccountScreen extends StatelessWidget {
                 title: t('account.emptyHistory'),
                 hint: t('account.emptyHistoryHint'),
                 action: t('account.explore'),
-                onAction: () => openTab(context, AppState.tabHome),
+                onAction: () => goTab(ShellCubit.tabHome),
               )
             else
               for (final order in recentOrders)
@@ -201,7 +236,9 @@ class AccountScreen extends StatelessWidget {
                                   style: KimchiTheme.caption,
                                 ),
                               ),
-                              OrderStatusBadge(status: order.status),
+                              OrderStatusBadge(
+                                status: order.status.legacyStatus,
+                              ),
                             ],
                           ),
                         ],
@@ -217,6 +254,8 @@ class AccountScreen extends StatelessWidget {
                 icon: LucideIcons.mapPin,
                 title: t('account.emptyAddresses'),
                 hint: t('account.emptyAddressesHint'),
+                action: t('account.addressesAdd'),
+                onAction: () => pushInShell(context, const AddressesScreen()),
               )
             else
               for (final landmark in landmarks)
@@ -224,6 +263,13 @@ class AccountScreen extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _SimpleRow(title: landmark, icon: LucideIcons.mapPin),
                 ),
+            // Lien discret vers le CRUD d'adresses (même style que les
+            // lignes de réglage, aucune nouvelle couleur).
+            _LinkTile(
+              icon: LucideIcons.plus,
+              label: t('account.addressesAdd'),
+              onTap: () => pushInShell(context, const AddressesScreen()),
+            ),
             const SizedBox(height: 24),
             // Préférences (paiement, langue) — carte groupée secondaire SANS
             // ombre : l'élévation marque la différence avec les cartes de
@@ -239,10 +285,11 @@ class AccountScreen extends StatelessWidget {
                   _ValueTile(
                     icon: LucideIcons.smartphone,
                     label: t('account.payment'),
-                    value: state.lastPaymentProvider == null
+                    // Dernier moyen réellement utilisé : aucune valeur simulée.
+                    value: lastPaymentKey == null
                         ? t('account.noPaymentYet')
-                        : t(state.lastPaymentProvider!.checkoutKey),
-                    subValue: state.lastPaymentProvider == null
+                        : t(lastPaymentKey),
+                    subValue: lastPaymentKey == null
                         ? null
                         : t('account.lastProviderUsed'),
                   ),
@@ -255,7 +302,7 @@ class AccountScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (state.isGuest) ...[
+            if (isGuest) ...[
               const SizedBox(height: 16),
               PressScale(
                 onTap: () => _openOnboarding(context),
@@ -289,7 +336,8 @@ class AccountScreen extends StatelessWidget {
               // Déconnexion — ligne plate sur ivoire (pas de carte) :
               // action secondaire, l'icône rouge reste le seul repère.
               PressScale(
-                onTap: () => context.read<AppState>().signOut(),
+                onTap: () =>
+                    context.read<AccountBloc>().add(const AccountSignedOut()),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -342,6 +390,22 @@ class AccountScreen extends StatelessWidget {
                     onTap: () =>
                         pushInShell(context, const PartnerSignupScreen()),
                   ),
+                  if (authUser?.role == AuthRole.restaurant) ...[
+                    const Divider(height: 1, color: KimchiColors.sand),
+                    _LinkTile(
+                      icon: LucideIcons.store,
+                      label: t('restaurant.pro.space'),
+                      onTap: () => context.go('/restaurant-space'),
+                    ),
+                  ],
+                  if (authUser?.role == AuthRole.admin) ...[
+                    const Divider(height: 1, color: KimchiColors.sand),
+                    _LinkTile(
+                      icon: LucideIcons.shieldCheck,
+                      label: t('common.dashboard'),
+                      onTap: () => context.go('/admin'),
+                    ),
+                  ],
                   const Divider(height: 1, color: KimchiColors.sand),
                   _LinkTile(
                     icon: LucideIcons.fileText,
@@ -464,9 +528,10 @@ class _GuestCard extends StatelessWidget {
 }
 
 class _ProfileCard extends StatefulWidget {
-  const _ProfileCard({required this.state});
+  const _ProfileCard({required this.user, required this.displayName});
 
-  final AppState state;
+  final AuthUser? user;
+  final String? displayName;
 
   @override
   State<_ProfileCard> createState() => _ProfileCardState();
@@ -479,7 +544,15 @@ class _ProfileCardState extends State<_ProfileCard> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.state.accountName ?? '');
+    _name = TextEditingController(text: widget.displayName ?? '');
+  }
+
+  @override
+  void didUpdateWidget(covariant _ProfileCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_editing && widget.displayName != oldWidget.displayName) {
+      _name.text = widget.displayName ?? '';
+    }
   }
 
   @override
@@ -490,13 +563,13 @@ class _ProfileCardState extends State<_ProfileCard> {
 
   @override
   Widget build(BuildContext context) {
-    final phone = widget.state.accountPhone;
+    final phone = widget.user?.phone;
     final masked = phone == null ? null : maskPhone(phone);
     final digits = (masked ?? 'R').replaceAll(RegExp(r'\D'), '');
     final initials = digits.length >= 2
         ? digits.substring(digits.length - 2)
         : (digits.isEmpty ? 'R' : digits);
-    final name = widget.state.accountName ?? t('account.hello');
+    final name = widget.displayName ?? widget.user?.name ?? t('account.hello');
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -627,7 +700,9 @@ class _ProfileCardState extends State<_ProfileCard> {
                 const SizedBox(width: 8),
                 PressScale(
                   onTap: () {
-                    context.read<AppState>().updateAccountName(_name.text);
+                    context.read<AccountBloc>().add(
+                      AccountNameChanged(_name.text),
+                    );
                     setState(() => _editing = false);
                   },
                   child: Container(

@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../catalog/presentation/catalog_ui.dart';
 import '../restaurant/presentation/bloc/item_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
+import '../../app/navigation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/empty_state.dart';
@@ -61,7 +60,6 @@ class _ItemScreenState extends State<ItemScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final blocState = context.watch<ItemBloc>().state;
     if (blocState.status == ItemStatus.loading ||
         blocState.status == ItemStatus.initial) {
@@ -152,7 +150,7 @@ class _ItemScreenState extends State<ItemScreen> {
                       // Carte restaurant partenaire.
                       _RestaurantRow(
                         restaurant: restaurant,
-                        zoneId: state.zoneId,
+                        zoneId: currentZoneId(),
                         fromRestaurant: widget.fromRestaurant,
                       ),
                       const SizedBox(height: 16),
@@ -262,7 +260,7 @@ class _ItemScreenState extends State<ItemScreen> {
           // Popup commande rapide — la fiche est un takeover (rootNavigator)
           // donc le CartFloater du shell est masque : on l'affiche ici,
           // juste au-dessus de la barre de commande.
-          if (state.cartCount > 0)
+          if (context.watch<CartCubit>().state.isNotEmpty)
             const Positioned(
               left: 16,
               right: 16,

@@ -5,8 +5,18 @@ import { Restaurant, isOpenNow } from "./restaurant.model.js";
 import { MenuCategory, MenuItem } from "./menu.model.js";
 import { validate } from "../../middleware/validate.js";
 import { notFound } from "../../lib/errors.js";
+import { objectIdSchema } from "../auth/auth.dto.js";
+import { requireAuth, requireRole } from "../auth/auth.middleware.js";
 
 export const catalogRouter = Router();
+
+const patchOwnRestaurant = z
+  .object({
+    acceptingOrders: z.boolean().optional(),
+    name: z.string().trim().min(1).max(120).optional(),
+    minOrderXof: z.number().int().min(0).optional(),
+  })
+  .strict();
 
 const listQuery = z
   .object({
@@ -48,6 +58,34 @@ catalogRouter.get("/restaurants", validate(listQuery), async (req, res, next) =>
     next(err);
   }
 });
+
+// Restaurant (le sien uniquement) ou admin : ouverture/fermeture et réglages.
+// Un restaurant qui vise un autre id reçoit 404 (anti-fuite d'existence).
+catalogRouter.patch(
+  "/restaurants/:id",
+  requireAuth,
+  requireRole("restaurant", "admin"),
+  validate(z.object({ params: z.object({ id: objectIdSchema }).strict() })),
+  validate(patchOwnRestaurant),
+  async (req, res, next) => {
+    try {
+      const id = String(req.params.id);
+      const auth = req.auth!;
+      if (auth.role === "restaurant" && auth.restaurantId !== id) {
+        throw notFound("Restaurant introuvable");
+      }
+      const restaurant = await Restaurant.findByIdAndUpdate(
+        id,
+        { $set: req.body },
+        { new: true },
+      ).lean();
+      if (!restaurant) throw notFound("Restaurant introuvable");
+      res.json({ data: restaurant });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 catalogRouter.get("/restaurants/:id", async (req, res, next) => {
   try {

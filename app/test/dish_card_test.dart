@@ -1,36 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:kimchi_client/core/theme/kimchi_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/core/state/app_state.dart';
 import 'package:kimchi_client/widgets/dish_card.dart';
 import 'package:kimchi_client/widgets/favorite_button.dart';
+
+import 'support/app_harness.dart';
 
 /// DishCard — anatomie Uber Eats du rail « Commander a nouveau » :
 /// titre, sous-titre gris, prix en accent + icone tag ; badge de note
 /// uniquement si une note reelle est fournie (jamais inventee) ;
 /// bouton like (coeur) au-dessus du bouton d'ajout rapide (+) ;
 /// carte entiere tapable ; pas d'overflow a 320px.
-Future<AppState?> _pumpCard(
-  WidgetTester tester,
-  DishCard card, {
-  AppState? state,
-}) async {
+Future<AppHarness> _pumpCard(WidgetTester tester, DishCard card) async {
   tester.view.physicalSize = const Size(320, 240);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final appState = state ?? (card.dishId != null ? AppState() : null);
-  final widget = MaterialApp(
-    home: Scaffold(body: Center(child: card)),
-  );
+  final harness = AppHarness();
+  harness.registerGlobals();
   await tester.pumpWidget(
-    appState != null
-        ? ChangeNotifierProvider<AppState>.value(value: appState, child: widget)
-        : widget,
+    harness.wrap(
+      MaterialApp(
+        home: Scaffold(body: Center(child: card)),
+      ),
+      featureFixtures: false,
+    ),
   );
   await tester.pump();
-  return appState;
+  return harness;
 }
 
 DishCard _card({
@@ -58,7 +55,7 @@ void main() {
   testWidgets(
     'affiche titre, sous-titre et prix ; pas de badge de note sans donnee',
     (tester) async {
-      await _pumpCard(tester, _card());
+      final harness = await _pumpCard(tester, _card());
       expect(tester.takeException(), isNull);
       expect(find.text('Riz gras poulet'), findsOneWidget);
       expect(find.text('Chez Awa • Il y a 2 jours'), findsOneWidget);
@@ -66,29 +63,32 @@ void main() {
       expect(find.text('4.8'), findsNothing); // honnetete : jamais inventee
       expect(find.text(t('client.card.mediaPlaceholder')), findsOneWidget);
       expect(find.byType(FavoriteButton), findsNothing);
+      await harness.dispose();
     },
   );
 
   testWidgets('badge de note circulaire des qu une note reelle existe', (
     tester,
   ) async {
-    await _pumpCard(tester, _card(rating: '4.8'));
+    final harness = await _pumpCard(tester, _card(rating: '4.8'));
     expect(tester.takeException(), isNull);
     expect(find.text('4.8'), findsOneWidget);
+    await harness.dispose();
   });
 
   testWidgets('le tap sur la carte declenche onTap', (tester) async {
     var tapped = false;
-    await _pumpCard(tester, _card(onTap: () => tapped = true));
+    final harness = await _pumpCard(tester, _card(onTap: () => tapped = true));
     await tester.tap(find.byType(DishCard));
     await tester.pump();
     expect(tapped, isTrue);
+    await harness.dispose();
   });
 
   testWidgets('affiche le bouton favori au-dessus du bouton d ajout rapide', (
     tester,
   ) async {
-    final state = await _pumpCard(
+    final harness = await _pumpCard(
       tester,
       _card(dishId: 'item_awa_riz_gras', onQuickAdd: () {}),
     );
@@ -103,14 +103,14 @@ void main() {
     expect(favoriteCenter.dy, lessThan(addCenter.dy));
     // Les deux boutons sont alignes sur le meme axe horizontal
     expect((favoriteCenter.dx - addCenter.dx).abs(), lessThan(1.0));
-    state?.dispose();
+    await harness.dispose();
   });
 
   testWidgets(
     'le tap sur le bouton favori bascule le favori sans declencher onTap de la carte',
     (tester) async {
       var cardTapped = false;
-      final state = await _pumpCard(
+      final harness = await _pumpCard(
         tester,
         _card(
           dishId: 'item_awa_riz_gras',
@@ -119,14 +119,20 @@ void main() {
         ),
       );
 
-      expect(state!.isFavoriteDish('item_awa_riz_gras'), isFalse);
+      expect(
+        harness.favoritesBloc.state.isDishFavorite('item_awa_riz_gras'),
+        isFalse,
+      );
 
       await tester.tap(find.byType(FavoriteButton));
       await tester.pump();
 
-      expect(state.isFavoriteDish('item_awa_riz_gras'), isTrue);
+      expect(
+        harness.favoritesBloc.state.isDishFavorite('item_awa_riz_gras'),
+        isTrue,
+      );
       expect(cardTapped, isFalse);
-      state.dispose();
+      await harness.dispose();
     },
   );
 }

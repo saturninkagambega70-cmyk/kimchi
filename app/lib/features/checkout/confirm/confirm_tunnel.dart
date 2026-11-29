@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../../app/navigation.dart';
 import '../../checkout/checkout_flow.dart';
 import '../../../core/domain/delivery.dart';
 import '../../../core/domain/phone.dart';
 import '../../../core/i18n/i18n.dart';
-import '../../../core/state/app_state.dart';
+import '../../cart/cart.dart';
+import '../presentation/bloc/delivery_cubit.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../widgets/press_scale.dart';
 import 'checkout_widgets.dart';
@@ -41,14 +42,14 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
     super.didChangeDependencies();
     if (_bootstrapped) return;
     _bootstrapped = true;
-    final state = context.read<AppState>();
+    final delivery = context.read<DeliveryCubit>().state;
     // Reprend le pin deja confirme et les champs deja saisis, le cas echeant.
-    _pin = state.deliveryPin;
-    _decisions = Map.of(state.deliveryDecisions);
-    _landmarkController.text = state.deliveryLandmark ?? '';
-    _contactController.text = state.contactPhone ?? '';
-    _instructionsController.text = state.specialInstructions ?? '';
-    _promoController.text = state.promoCode ?? '';
+    _pin = delivery.pin;
+    _decisions = Map.of(delivery.decisions);
+    _landmarkController.text = delivery.landmark ?? '';
+    _contactController.text = delivery.contactPhone ?? '';
+    _instructionsController.text = delivery.specialInstructions ?? '';
+    _promoController.text = delivery.promoCode ?? '';
   }
 
   @override
@@ -64,20 +65,24 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
       normalizePhone(_contactController.text.trim()) != null;
 
   Future<void> _continue() async {
-    final state = context.read<AppState>();
-    if (!_contactValid) return;
-    state.setContactPhone(_contactController.text);
+    final cart = context.read<CartCubit>().state;
+    final delivery = context.read<DeliveryCubit>();
+    if (!_contactValid) {
+      return;
+    }
+    delivery.setContactPhone(_contactController.text);
     // Re-vérifie le pin pour CHAQUE groupe (fees via le gate multi-restos).
     final pin = _pin;
-    final needsPin = state.cartRestaurantIds.any(
-      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
+    final needsPin = cart.restaurantIds.any(
+      (id) => delivery.state.fulfillmentOf(id) == FulfillmentMode.delivery,
     );
     if (needsPin) {
       if (pin == null) return;
-      final decisions = state.confirmDeliveryLocation(
+      final decisions = delivery.confirmDeliveryLocation(
         lat: pin.lat,
         lng: pin.lng,
         landmark: _landmarkController.text,
+        restaurantIds: cart.restaurantIds,
       );
       if (!mounted) return;
       setState(() => _decisions = Map.of(decisions));
@@ -85,18 +90,27 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
     // Chaque groupe doit être valide (min atteint, livrable ou retrait
     // autorisé) — sinon les bannières affichent le blocage.
     if (!mounted) return;
-    if (!state.cartRestaurantIds.every(state.groupValid)) return;
+    final groupsValid = cart.restaurantIds.every(
+      (id) => delivery.groupValid(
+        id,
+        subtotalXof: cart.subtotalXofByRestaurant(id),
+      ),
+    );
+    if (!groupsValid) {
+      return;
+    }
     await pushTakeover(context, const CheckoutFlow());
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final needsPin = state.cartRestaurantIds.any(
-      (id) => state.fulfillmentOf(id) == FulfillmentMode.delivery,
-    );
+    final cart = context.watch<CartCubit>().state;
+    final needsPin = context
+        .watch<DeliveryCubit>()
+        .state
+        .restaurantIdsNeedingPin(cart.restaurantIds);
     final cta = infoCtaState(
-      needsPin: needsPin,
+      needsPin: needsPin.isNotEmpty,
       hasPin: _pin != null,
       contactValid: _contactValid,
     );
@@ -152,13 +166,15 @@ class _ConfirmTunnelState extends State<ConfirmTunnel> {
                 }),
                 onLandmarkChanged: (_) => setState(() {}),
                 onContactChanged: (v) {
-                  state.setContactPhone(v);
+                  context.read<DeliveryCubit>().setContactPhone(v);
                   setState(() {});
                 },
-                onInstructionsChanged: (v) => state.setSpecialInstructions(v),
-                onPromoChanged: (v) => state.setPromoCode(v),
+                onInstructionsChanged: (v) =>
+                    context.read<DeliveryCubit>().setSpecialInstructions(v),
+                onPromoChanged: (v) =>
+                    context.read<DeliveryCubit>().setPromoCode(v),
                 onFulfillmentSelected: (id, m) {
-                  state.setFulfillment(id, m);
+                  context.read<DeliveryCubit>().setFulfillment(id, m);
                   setState(() => _decisions = {});
                 },
                 onToggleInstructions: () => setState(

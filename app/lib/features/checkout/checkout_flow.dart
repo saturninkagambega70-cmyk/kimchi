@@ -3,12 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/domain/phone.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
+import '../../app/shell_cubit.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import 'presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
@@ -63,7 +64,7 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     // Compte deja verifie : la porte identite est franchie (BR-09).
     if (!_stepBootstrapped) {
       _stepBootstrapped = true;
-      if (!context.read<AppState>().isGuest) {
+      if (context.read<AuthBloc>().state.isAuthenticated) {
         _step = _Step.verified;
       }
     }
@@ -125,7 +126,8 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     setState(() => _verifying = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    context.read<AppState>().signIn(_normalizePhone());
+    // Aucune session fictive : le téléphone sert uniquement de contact.
+    context.read<DeliveryCubit>().setContactPhone(_normalizePhone());
     setState(() {
       _verifying = false;
       _step = _Step.verified;
@@ -141,7 +143,8 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
   Future<void> _runPayment() async {
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
-    final state = context.read<AppState>();
+    final delivery = context.read<DeliveryCubit>();
+    final user = context.read<AuthBloc>().state.user;
     final cart = context.read<CartCubit>().state;
     final bloc = context.read<CheckoutBloc>();
     // Orange et Moov sont tous deux du mobile money prépayé (BR-03), jamais
@@ -159,13 +162,14 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
                 note: line.note,
               ),
           ],
-          fulfillmentMode: state.fulfillmentOf(id) == FulfillmentMode.pickup
+          fulfillmentMode:
+              delivery.state.fulfillmentOf(id) == FulfillmentMode.pickup
               ? api.FulfillmentMode.pickup
               : api.FulfillmentMode.delivery,
           paymentMethod: method,
-          address: state.deliveryLandmark,
-          contactName: state.accountName,
-          contactPhone: state.contactPhone ?? state.accountPhone,
+          address: delivery.state.landmark,
+          contactName: user?.name,
+          contactPhone: delivery.state.contactPhone ?? user?.phone,
         ),
     ];
     final done = bloc.stream.firstWhere(
@@ -178,7 +182,7 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     if (!mounted) return;
     if (result.isSuccess && result.orders.isNotEmpty) {
       context.read<CartCubit>().clear();
-      state.clearCart();
+      delivery.clearDeliveryGate();
       setState(() {
         _createdOrderIds = result.orders.map((o) => o.id).toList();
         _payStep = _PayStep.success;
@@ -192,8 +196,6 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-
     return Scaffold(
       backgroundColor: KimchiColors.ivory,
       appBar: AppBar(
@@ -230,7 +232,7 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: switch (_payStep) {
-                _PayStep.choose => _buildIdentityOrPay(state),
+                _PayStep.choose => _buildIdentityOrPay(),
                 _PayStep.processing => _ProcessingView(
                   providerLabel: t(
                     _provider == _Provider.orange
@@ -250,7 +252,10 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     );
   }
 
-  Widget _buildIdentityOrPay(AppState state) {
+  Widget _buildIdentityOrPay() {
+    final deliveryCubit = context.watch<DeliveryCubit>();
+    final delivery = deliveryCubit.state;
+    final cart = context.watch<CartCubit>().state;
     return switch (_step) {
       _Step.phone => _PhoneStep(
         controller: _phoneController,
@@ -297,8 +302,8 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
         onVerify: _verify,
       ),
       _Step.verified => _VerifiedStep(
-        landmark: state.deliveryLandmark,
-        summary: state.checkoutSummary,
+        landmark: delivery.landmark,
+        summary: deliveryCubit.checkoutSummaryFor(cart.lines),
         provider: _provider,
         onSelectProvider: (p) => setState(() => _provider = p),
         onPay: () {
@@ -987,7 +992,7 @@ class _SuccessView extends StatelessWidget {
               enabled: true,
               onTap: () {
                 final nav = Navigator.of(context, rootNavigator: true);
-                openTab(context, AppState.tabOrders);
+                openTab(context, ShellCubit.tabOrders);
                 // Ferme checkout + panier pour atterrir sur l'onglet Commandes.
                 nav.popUntil((route) => route.isFirst);
               },

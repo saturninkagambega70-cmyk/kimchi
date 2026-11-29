@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../core/i18n/i18n.dart';
-import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../features/favorites/domain/entities/favorite.dart';
+import '../features/favorites/presentation/bloc/favorites_bloc.dart';
 import 'press_scale.dart';
 
 /// Bouton coeur — portage de `favorite-button.tsx`. Le pop de confirmation est
@@ -49,21 +50,22 @@ class _FavoriteButtonState extends State<FavoriteButton>
   }
 
   void _toggle() {
-    final state = context.read<AppState>();
-    if (widget.restaurantId != null) {
-      state.toggleFavoriteRestaurant(widget.restaurantId!);
-    } else if (widget.dishId != null) {
-      state.toggleFavoriteDish(widget.dishId!);
-    }
+    final target = widget.restaurantId != null
+        ? FavoriteTarget.restaurant(widget.restaurantId!)
+        : widget.dishId != null
+        ? FavoriteTarget.dish(widget.dishId!)
+        : null;
+    if (target == null) return;
+    context.read<FavoritesBloc>().add(FavoriteToggled(target));
     _pop.forward(from: 0);
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final state = context.watch<FavoritesBloc>().state;
     final favorited = widget.restaurantId != null
-        ? state.isFavoriteRestaurant(widget.restaurantId!)
-        : widget.dishId != null && state.isFavoriteDish(widget.dishId!);
+        ? state.isRestaurantFavorite(widget.restaurantId!)
+        : widget.dishId != null && state.isDishFavorite(widget.dishId!);
 
     final filled = widget.variant == FavoriteVariant.filled;
     final bare = widget.variant == FavoriteVariant.bare;

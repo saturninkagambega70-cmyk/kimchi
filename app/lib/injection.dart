@@ -2,22 +2,42 @@ import 'package:dio/dio.dart';
 import 'package:get_it/get_it.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'app/shell_cubit.dart';
 import 'core/network/api_client.dart';
 import 'core/network/token_storage.dart';
+import 'features/account/data/address_local_storage.dart';
+import 'features/account/data/address_remote_data_source.dart';
+import 'features/account/data/address_repository_impl.dart';
+import 'features/account/data/profile_storage.dart';
+import 'features/account/domain/repositories/address_repository.dart';
+import 'features/account/presentation/bloc/account_bloc.dart';
+import 'features/admin/data/admin_remote_data_source.dart';
+import 'features/admin/data/admin_repository_impl.dart';
+import 'features/admin/domain/repositories/admin_repository.dart';
+import 'features/admin/presentation/bloc/admin_bloc.dart';
 import 'features/auth/data/auth_remote_data_source.dart';
 import 'features/auth/data/auth_repository_impl.dart';
 import 'features/auth/domain/repositories/auth_repository.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_event.dart';
 import 'features/catalog/data/catalog_cache.dart';
 import 'features/catalog/data/catalog_remote_data_source.dart';
 import 'features/catalog/data/catalog_repository_impl.dart';
 import 'features/catalog/domain/repositories/catalog_repository.dart';
 import 'features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'features/catalog/presentation/bloc/search_bloc.dart';
+import 'features/catalog/presentation/bloc/zone_cubit.dart';
 import 'features/cart/data/cart_storage.dart';
 import 'features/cart/domain/repositories/cart_storage.dart';
 import 'features/cart/presentation/bloc/cart_cubit.dart';
-import 'features/catalog/presentation/bloc/zone_cubit.dart';
+import 'features/checkout/presentation/bloc/delivery_cubit.dart';
+import 'features/favorites/data/favorites_local_storage.dart';
+import 'features/favorites/data/favorites_remote_data_source.dart';
+import 'features/favorites/data/favorites_repository_impl.dart';
+import 'features/favorites/domain/repositories/favorites_repository.dart';
+import 'features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'features/onboarding/data/onboarding_storage.dart';
+import 'features/onboarding/presentation/bloc/onboarding_cubit.dart';
 import 'features/orders/data/orders_remote_data_source.dart';
 import 'features/orders/data/orders_repository_impl.dart';
 import 'features/orders/domain/repositories/orders_repository.dart';
@@ -29,6 +49,11 @@ import 'features/restaurant/data/restaurant_repository_impl.dart';
 import 'features/restaurant/domain/repositories/restaurant_repository.dart';
 import 'features/restaurant/presentation/bloc/item_bloc.dart';
 import 'features/restaurant/presentation/bloc/restaurant_bloc.dart';
+import 'features/restaurant/presentation/bloc/review_cubit.dart';
+import 'features/restaurant_space/data/restaurant_space_remote_data_source.dart';
+import 'features/restaurant_space/data/restaurant_space_repository_impl.dart';
+import 'features/restaurant_space/domain/repositories/restaurant_space_repository.dart';
+import 'features/restaurant_space/presentation/bloc/restaurant_space_bloc.dart';
 
 /// Composition root unique. Les écrans reçoivent leurs blocs via `BlocProvider`
 /// (qui les ferme), tandis que les singletons (ApiClient, repository) vivent
@@ -56,14 +81,29 @@ Future<void> configureDependencies({
     baseUrl: baseUrl,
     httpClientAdapter: httpClientAdapter,
   );
-  final cache = catalogCache ?? await _defaultCatalogCache();
-  final cart = cartStorage ?? await _defaultCartStorage();
+  final prefs = await _sharedPreferences();
+  final cache = catalogCache ?? await _defaultCatalogCache(prefs);
+  final cart = cartStorage ?? await _defaultCartStorage(prefs);
+  final onboarding = _defaultOnboardingStorage(prefs);
+  final favoritesLocal = _defaultFavoritesStorage(prefs);
+  final addressesLocal = _defaultAddressStorage(prefs);
+  final profile = _defaultProfileStorage(prefs);
 
   sl
     ..registerLazySingleton<TokenStorage>(() => storage)
     ..registerLazySingleton<ApiClient>(() => api)
     ..registerLazySingleton<CatalogCache>(() => cache)
     ..registerLazySingleton<CartStorage>(() => cart)
+    ..registerLazySingleton<OnboardingStorage>(() => onboarding)
+    ..registerLazySingleton<FavoritesLocalStorage>(() => favoritesLocal)
+    ..registerLazySingleton<AddressLocalStorage>(() => addressesLocal)
+    // État d'UI partagé par le shell et les écrans : aucune logique métier.
+    ..registerLazySingleton<ShellCubit>(ShellCubit.new)
+    ..registerLazySingleton<DeliveryCubit>(DeliveryCubit.new)
+    ..registerLazySingleton<ReviewCubit>(ReviewCubit.new)
+    ..registerLazySingleton<OnboardingCubit>(
+      () => OnboardingCubit(storage: sl<OnboardingStorage>()),
+    )
     ..registerLazySingleton<CartCubit>(() => CartCubit(storage: cart))
     ..registerLazySingleton<AuthRemoteDataSource>(
       () => AuthRemoteDataSource(sl<ApiClient>()),
@@ -94,6 +134,59 @@ Future<void> configureDependencies({
     // écrans se contentent de lui envoyer des événements.
     ..registerLazySingleton<AuthBloc>(
       () => AuthBloc(authRepository: sl<AuthRepository>()),
+    )
+    // Favoris partagés : les coeurs et l'écran Favoris voient le même état.
+    ..registerLazySingleton<FavoritesRemoteDataSource>(
+      () => FavoritesRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<FavoritesRepository>(
+      () => FavoritesRepositoryImpl(
+        sl<FavoritesRemoteDataSource>(),
+        sl<FavoritesLocalStorage>(),
+        sl<TokenStorage>(),
+      ),
+    )
+    ..registerLazySingleton<FavoritesBloc>(
+      () => FavoritesBloc(repository: sl<FavoritesRepository>()),
+    )
+    // Profil + adresses (invité = local, connecté = API).
+    ..registerLazySingleton<AddressRemoteDataSource>(
+      () => AddressRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<AddressRepository>(
+      () => AddressRepositoryImpl.named(
+        remote: sl<AddressRemoteDataSource>(),
+        local: sl<AddressLocalStorage>(),
+        tokens: sl<TokenStorage>(),
+      ),
+    )
+    ..registerLazySingleton<ProfileStorage>(() => profile)
+    ..registerLazySingleton<AccountBloc>(
+      () => AccountBloc(
+        addresses: sl<AddressRepository>(),
+        profile: sl<ProfileStorage>(),
+        onSignedOut: () => sl<AuthBloc>().add(const AuthLoggedOut()),
+      ),
+    )
+    // Espaces métier (créés par route, jamais au démarrage).
+    ..registerLazySingleton<RestaurantSpaceRemoteDataSource>(
+      () => RestaurantSpaceRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<RestaurantSpaceRepository>(
+      () =>
+          RestaurantSpaceRepositoryImpl(sl<RestaurantSpaceRemoteDataSource>()),
+    )
+    ..registerFactory<RestaurantSpaceBloc>(
+      () => RestaurantSpaceBloc(repository: sl<RestaurantSpaceRepository>()),
+    )
+    ..registerLazySingleton<AdminRemoteDataSource>(
+      () => AdminRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<AdminRepository>(
+      () => AdminRepositoryImpl(sl<AdminRemoteDataSource>()),
+    )
+    ..registerFactory<AdminBloc>(
+      () => AdminBloc(repository: sl<AdminRepository>()),
     )
     ..registerFactory<CatalogBloc>(
       () => CatalogBloc(repository: sl<CatalogRepository>()),
@@ -129,20 +222,41 @@ Future<void> configureDependencies({
     );
 }
 
-Future<CatalogCache> _defaultCatalogCache() async {
+Future<SharedPreferences?> _sharedPreferences() async {
   try {
-    return SharedPreferencesCatalogCache(await SharedPreferences.getInstance());
+    return await SharedPreferences.getInstance();
   } on Object {
-    return InMemoryCatalogCache();
+    return null;
   }
 }
 
-Future<CartStorage> _defaultCartStorage() async {
-  try {
-    return SharedPreferencesCartStorage(await SharedPreferences.getInstance());
-  } on Object {
-    return InMemoryCartStorage();
-  }
+Future<CatalogCache> _defaultCatalogCache(SharedPreferences? prefs) async {
+  if (prefs != null) return SharedPreferencesCatalogCache(prefs);
+  return InMemoryCatalogCache();
 }
+
+Future<CartStorage> _defaultCartStorage(SharedPreferences? prefs) async {
+  if (prefs != null) return SharedPreferencesCartStorage(prefs);
+  return InMemoryCartStorage();
+}
+
+OnboardingStorage _defaultOnboardingStorage(SharedPreferences? prefs) =>
+    prefs != null
+    ? SharedPreferencesOnboardingStorage(prefs)
+    : InMemoryOnboardingStorage();
+
+FavoritesLocalStorage _defaultFavoritesStorage(SharedPreferences? prefs) =>
+    prefs != null
+    ? SharedPreferencesFavoritesStorage(prefs)
+    : InMemoryFavoritesStorage();
+
+AddressLocalStorage _defaultAddressStorage(SharedPreferences? prefs) =>
+    prefs != null
+    ? SharedPreferencesAddressLocalStorage(prefs)
+    : InMemoryAddressLocalStorage();
+
+ProfileStorage _defaultProfileStorage(SharedPreferences? prefs) => prefs != null
+    ? SharedPreferencesProfileStorage(prefs)
+    : InMemoryProfileStorage();
 
 Future<void> resetDependencies() => sl.reset();

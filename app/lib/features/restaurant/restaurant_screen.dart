@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../catalog/presentation/catalog_ui.dart';
 import 'presentation/bloc/restaurant_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
+import '../../app/navigation.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import 'presentation/bloc/review_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
@@ -77,8 +78,8 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
     final detail = blocState.detail!;
     final restaurant = restaurantToUi(detail.restaurant);
-    final state = context.watch<AppState>();
-    final covered = restaurant.zoneId == state.zoneId;
+    final zoneId = currentZoneId();
+    final covered = restaurant.zoneId == zoneId;
     if (!covered) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
@@ -95,7 +96,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
     final items = detail.items.map(itemToUi).toList();
     // `openNow` est calculé par l'API — aucun statut inventé côté app.
     final openNow = detail.restaurant.openNow;
-    final zoneName = t('client.zones.${state.zoneId}');
+    final zoneName = t('client.zones.$zoneId');
     final activeCategory =
         blocState.activeCategoryId ?? categories.firstOrNull?.id;
 
@@ -335,11 +336,15 @@ class _RateSheetState extends State<_RateSheet> {
           ),
           PressScale(
             onTap: () {
-              context.read<AppState>().rateRestaurant(
-                widget.restaurantId,
-                stars: _stars,
-                comment: _controller.text,
-              );
+              final user = context.read<AuthBloc>().state.user;
+              if (user != null) {
+                context.read<ReviewCubit>().rate(
+                  widget.restaurantId,
+                  accountKey: user.id,
+                  stars: _stars,
+                  comment: _controller.text,
+                );
+              }
               Navigator.of(context).maybePop();
             },
             child: Container(
@@ -551,8 +556,7 @@ class _InfoBandState extends State<_InfoBand> {
   bool _reviewsOpen = false;
 
   void _openRateSheet() {
-    final state = context.read<AppState>();
-    if (state.isGuest) return;
+    if (context.read<AuthBloc>().state.isGuest) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -566,10 +570,11 @@ class _InfoBandState extends State<_InfoBand> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final isGuest = context.watch<AuthBloc>().state.isGuest;
+    final reviewsState = context.watch<ReviewCubit>().state;
     final restaurant = widget.restaurant;
-    final reviews = state.reviewsOf(restaurant.id);
-    final avg = state.averageStars(restaurant.id);
+    final reviews = reviewsState.reviewsOf(restaurant.id);
+    final avg = reviewsState.averageStars(restaurant.id);
     final avisValue = avg == null
         ? '—'
         : '${avg.toStringAsFixed(1).replaceAll('.', ',')} · ${reviews.length}';
@@ -683,7 +688,7 @@ class _InfoBandState extends State<_InfoBand> {
                         ),
                       ),
                   const SizedBox(height: 4),
-                  if (state.isGuest)
+                  if (isGuest)
                     Text(
                       t('client.detail.signInToRate'),
                       style: const TextStyle(

@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/domain/delivery.dart';
 import '../../../core/i18n/i18n.dart';
 import '../../../core/map/kimchi_map.dart';
-import '../../../core/models/models.dart';
-import '../../../core/state/app_state.dart';
+import '../../../app/navigation.dart';
+import '../../account/domain/entities/address.dart';
+import '../../account/presentation/bloc/account_bloc.dart';
+import '../../account/presentation/bloc/account_event.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/kimchi_icons.dart';
 import '../../../widgets/press_scale.dart';
@@ -97,17 +99,26 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
       ZonePoint(lat: _center.latitude, lng: _center.longitude);
 
   /// Confirme : sauvegarde le repère (si renseigné et nouveau) puis pop.
-  Future<void> _confirm() async {
+  void _confirm() {
     if (!_inZone) return;
-    final state = context.read<AppState>();
+    final account = context.read<AccountBloc>();
     final mark = _landmarkController.text.trim();
-    if (mark.isNotEmpty) {
-      await state.saveAddress(
-        SavedAddress(
-          zoneId: state.zoneId,
-          landmark: mark,
-          lat: _center.latitude,
-          lng: _center.longitude,
+    final lat = _center.latitude;
+    final lng = _center.longitude;
+    final zoneId = currentZoneId();
+    final duplicate = account.state.addresses.any(
+      (a) => a.line == mark && a.lat == lat && a.lng == lng,
+    );
+    if (mark.isNotEmpty && !duplicate) {
+      account.add(
+        AddressAdded(
+          AddressInput(
+            label: t('client.zones.$zoneId'),
+            line: mark,
+            zoneId: zoneId,
+            lat: lat,
+            lng: lng,
+          ),
         ),
       );
     }
@@ -115,13 +126,14 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
   }
 
   /// Sélection d'un repère enregistré : pop immédiat avec ses valeurs.
-  void _selectSaved(SavedAddress address) {
-    Navigator.of(
-      context,
-    ).pop((ZonePoint(lat: address.lat, lng: address.lng), address.landmark));
+  void _selectSaved(Address address) {
+    final lat = address.lat;
+    final lng = address.lng;
+    if (lat == null || lng == null) return;
+    Navigator.of(context).pop((ZonePoint(lat: lat, lng: lng), address.line));
   }
 
-  Future<void> _editSaved(int index, String current) async {
+  Future<void> _editSaved(Address address, String current) async {
     final controller = TextEditingController(text: current);
     final result = await showDialog<String>(
       context: context,
@@ -176,15 +188,25 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
     );
     controller.dispose();
     if (result != null && result.isNotEmpty && mounted) {
-      await context.read<AppState>().renameAddressLandmark(index, result);
+      context.read<AccountBloc>().add(
+        AddressUpdated(
+          Address(
+            id: address.id,
+            label: address.label,
+            line: result,
+            zoneId: address.zoneId,
+            lat: address.lat,
+            lng: address.lng,
+          ),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
     final inZone = _inZone;
-    final zoneName = t('client.zones.${state.zoneId}');
+    final zoneName = t('client.zones.${currentZoneId()}');
     final mark = _landmarkController.text.trim();
     final bubble = mark.isNotEmpty ? mark : zoneName;
     final media = MediaQuery.of(context);
@@ -367,7 +389,7 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
             minChildSize: _sheetMin,
             maxChildSize: _sheetMax,
             builder: (context, scrollController) {
-              final saved = state.savedAddresses;
+              final saved = context.watch<AccountBloc>().state.addresses;
               return Container(
                 decoration: BoxDecoration(
                   color: KimchiColors.surface,
@@ -424,7 +446,7 @@ class _AddressMapScreenState extends State<AddressMapScreen> {
                           child: _SavedAddressRow(
                             address: saved[i],
                             onTap: () => _selectSaved(saved[i]),
-                            onEdit: () => _editSaved(i, saved[i].landmark),
+                            onEdit: () => _editSaved(saved[i], saved[i].line),
                           ),
                         ),
                     const SizedBox(height: 16),
@@ -484,7 +506,7 @@ class _SavedAddressRow extends StatelessWidget {
     required this.onEdit,
   });
 
-  final SavedAddress address;
+  final Address address;
   final VoidCallback onTap;
   final VoidCallback onEdit;
 
@@ -514,7 +536,7 @@ class _SavedAddressRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    t('client.zones.${address.zoneId}'),
+                    t('client.zones.${address.zoneId ?? currentZoneId()}'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -525,7 +547,7 @@ class _SavedAddressRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    address.landmark,
+                    address.line,
                     style: const TextStyle(
                       fontSize: 13,
                       color: KimchiColors.inkSoft,

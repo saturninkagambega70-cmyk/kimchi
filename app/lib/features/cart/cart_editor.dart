@@ -1,22 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../app/navigation.dart';
+import '../../app/shell_cubit.dart';
 import '../../core/data/catalog.dart';
 import '../../core/domain/delivery.dart';
 import '../../core/i18n/i18n.dart';
 // `CartLine` ici est l'entité du feature (voir `cart.dart`) — on masque le
 // modèle historique pour éviter toute ambiguïté pendant la migration.
 import '../../core/models/models.dart' hide CartLine;
-import '../../core/state/app_state.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/stagger.dart';
 import 'cart.dart';
 import '../checkout/checkout_flow.dart';
+import '../checkout/presentation/bloc/delivery_cubit.dart' show DeliveryCubit;
 import '../checkout/confirm/confirm_tunnel.dart';
 import '../restaurant/restaurant_screen.dart';
 
@@ -30,11 +30,10 @@ bool _hasUnavailable(List<CartLine> lines) => lines.any((line) {
 /// Suite du panier (s04) — logique de continuation partagée : gate livraison
 /// satisfait → paiement direct, sinon tunnel de confirmation (pin + repère).
 Future<void> continueFromCart(BuildContext context) async {
-  final state = context.read<AppState>();
   final cart = context.read<CartCubit>().state;
   if (cart.isEmpty) return;
   if (_hasUnavailable(cart.lines)) return;
-  if (state.deliveryGateSatisfied) {
+  if (context.read<DeliveryCubit>().deliveryGateSatisfied(cart.lines)) {
     await pushTakeover(context, const CheckoutFlow());
     return;
   }
@@ -143,7 +142,7 @@ class CartLinesEditor extends StatelessWidget {
             if (id != null) {
               pushInShell(context, RestaurantScreen(restaurantId: id));
             } else {
-              openTab(context, AppState.tabSearch);
+              openTab(context, ShellCubit.tabSearch);
             }
           },
           child: Text(
@@ -170,7 +169,7 @@ class _GroupBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final delivery = context.watch<DeliveryCubit>().state;
     final cart = context.watch<CartCubit>().state;
     final restaurant = Catalog.restaurantById(restaurantId)!;
     final lines = cart.linesByRestaurant(restaurantId);
@@ -228,7 +227,7 @@ class _GroupBlock extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        t('client.zones.${state.zoneId}'),
+                        t('client.zones.${currentZoneId()}'),
                         style: const TextStyle(
                           fontSize: 12,
                           color: KimchiColors.inkSoft,
@@ -259,10 +258,12 @@ class _GroupBlock extends StatelessWidget {
           restaurant: restaurant,
           subtotalXof: cart.subtotalXofByRestaurant(restaurantId),
           gateSatisfied:
-              state.deliveryPin != null &&
-              state.deliveryFees.containsKey(restaurantId),
-          feeXof: state.deliveryFees[restaurantId],
-          distanceKm: state.deliveryDistances[restaurantId],
+              delivery.pin != null &&
+              delivery.decisions.containsKey(restaurantId),
+          feeXof: delivery.decisions.containsKey(restaurantId)
+              ? delivery.feeFor(restaurantId)
+              : null,
+          distanceKm: delivery.distances[restaurantId],
         ),
       ],
     );

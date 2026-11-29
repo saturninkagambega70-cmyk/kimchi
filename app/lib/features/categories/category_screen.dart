@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/data/menu_browse.dart';
 import '../../core/i18n/i18n.dart';
-import '../../core/state/app_state.dart';
+import '../../app/navigation.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/dish_list_item.dart';
@@ -29,8 +28,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final data = categoryPageData(widget.slug, state.zoneId);
+    final data = categoryPageData(widget.slug, currentZoneId());
 
     if (data == null) {
       return Scaffold(

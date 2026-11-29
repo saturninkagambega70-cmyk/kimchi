@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
 
-import '../../core/state/app_state.dart';
+import '../../app/shell_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import 'cart.dart';
 import '../../core/utils/money.dart';
@@ -25,7 +25,7 @@ class CartFloater extends StatelessWidget {
         // Ferme un takeover (fiche plat) s'il masque le shell, puis
         // affiche l'onglet Commandes ou vit le panier brouillon.
         Navigator.of(context, rootNavigator: true).maybePop();
-        openTab(context, AppState.tabOrders);
+        openTab(context, ShellCubit.tabOrders);
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),

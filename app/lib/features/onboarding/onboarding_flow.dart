@@ -4,18 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
 import '../../core/data/catalog.dart';
-import '../../core/state/app_state.dart';
 import '../../injection.dart';
+import '../account/presentation/bloc/account_bloc.dart';
+import '../account/presentation/bloc/account_event.dart';
 import '../catalog/presentation/bloc/zone_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/kimchi_mark.dart';
 import 'onboarding_screen.dart';
+import 'presentation/bloc/onboarding_cubit.dart';
 
 /// Onboarding invite (porte d'entree) — portage de `onboarding-flow.tsx` :
 /// welcome → values → zone → phone → otp → done. Chaque etape gagne sa place :
@@ -41,6 +42,11 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   StreamSubscription<ZoneState>? _zoneSubscription;
   List<ClientZone> _zones = Catalog.zones;
 
+  /// Flag local d'onboarding + zone choisie. Fourni par le routeur via
+  /// `BlocProvider`, ou récupéré depuis le composition root en fallback.
+  OnboardingCubit? _onboarding;
+  StreamSubscription<OnboardingState>? _onboardingSubscription;
+
   // Formulaire (email / mot de passe) — comme le web.
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -62,6 +68,23 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       (_) => TextEditingController(),
     );
     _digitFocus = List.generate(_otpLength, (_) => FocusNode());
+    try {
+      // BlocProvider posé par le routeur quand il est disponible.
+      _onboarding = context.read<OnboardingCubit>();
+    } on Object {
+      // Sinon, instance unique du composition root (tests / widgets isolés).
+      _onboarding = sl.isRegistered<OnboardingCubit>()
+          ? sl<OnboardingCubit>()
+          : null;
+    }
+    if (_onboarding != null) {
+      _zoneId = _onboarding!.state.zoneId;
+      _onboardingSubscription = _onboarding!.stream.listen((state) {
+        if (!mounted || state.zoneId == _zoneId) return;
+        setState(() => _zoneId = state.zoneId);
+      });
+      _onboarding!.load();
+    }
     if (sl.isRegistered<ZoneCubit>()) {
       _zoneCubit = sl<ZoneCubit>()..load();
       _zoneSubscription = _zoneCubit!.stream.listen((state) {
@@ -79,6 +102,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   @override
   void dispose() {
+    _onboardingSubscription?.cancel();
+    // Le cubit appartient au BlocProvider/get_it : on ne le ferme pas ici.
     _zoneSubscription?.cancel();
     _zoneCubit?.close();
     _cooldownTimer?.cancel();
@@ -112,7 +137,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _pickZone(String id) {
     setState(() => _zoneId = id);
-    context.read<AppState>().selectZone(id);
+    // Persistance via OnboardingCubit : aucun Provider/AppState ici.
+    _onboarding?.selectZone(id);
   }
 
   /// Prototype : simule l'envoi SMS — compte a rebours de renvoi de 60 s.
@@ -142,13 +168,21 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     setState(() => _verifying = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    context.read<AppState>().signIn('+22670000000');
+    // Aucune session fictive : le vrai login passe par /auth/login. Le code
+    // OTP ne fait ici que valider la saisie avant l'écran de fin.
     setState(() => _verifying = false);
     _go(_Step.done);
   }
 
-  void _finish() {
-    context.read<AppState>().completeOnboarding();
+  Future<void> _finish() async {
+    await _onboarding?.completeOnboarding();
+    if (!mounted) return;
+    // Le profil relit ses préférences locales après l'onboarding.
+    try {
+      context.read<AccountBloc>().add(const OnboardingCompleted());
+    } on Object {
+      // Écran isolé sans AccountBloc : le flag local reste persistant.
+    }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       router.go('/home');

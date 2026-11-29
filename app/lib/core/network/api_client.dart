@@ -101,6 +101,27 @@ class ApiClient {
     await _send('POST', path, data: data, authenticated: authenticated);
   }
 
+  /// PATCH JSON (statut commande, restaurant) — même mapping d'erreur que
+  /// `getJson`/`postJson` : aucun `DioException` ne sort de cette couche.
+  Future<Map<String, dynamic>> patchJson(
+    String path, {
+    Map<String, dynamic>? data,
+    bool authenticated = false,
+  }) async {
+    final body = await _send(
+      'PATCH',
+      path,
+      data: data,
+      authenticated: authenticated,
+    );
+    return asJson(body);
+  }
+
+  /// DELETE (204 sans corps) pour favoris/adresses.
+  Future<void> deleteVoid(String path, {bool authenticated = false}) async {
+    await _send('DELETE', path, authenticated: authenticated);
+  }
+
   /// Refresh hors intercepteur, utilisé par [AuthInterceptor] en cas de 401.
   /// Stocke immédiatement le nouveau couple (rotation côté API).
   Future<TokenPair> refreshTokens(String refreshToken) async {

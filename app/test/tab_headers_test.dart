@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:kimchi_client/core/theme/kimchi_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:kimchi_client/app/client_shell.dart';
+import 'package:kimchi_client/app/shell_cubit.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/core/state/app_state.dart';
-import 'support/fixtures.dart';
+
+import 'support/app_harness.dart';
 
 /// En-tetes par onglet : header global uniquement sur l'Accueil, champ +
 /// filtre sur Recherche, grands titres sur Commandes/Favoris/Profil.
@@ -21,12 +21,10 @@ void main() {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
-    final state = AppState();
+    final harness = AppHarness();
+    harness.registerGlobals();
     await tester.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: state,
-        child: MaterialApp(home: withFeatureFixtures(ClientShell())),
-      ),
+      harness.wrap(const MaterialApp(home: ClientShell())),
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
@@ -40,7 +38,7 @@ void main() {
     );
 
     // Recherche : pas de header, champ + bouton filtre « ouverts ».
-    state.goToTab(AppState.tabSearch);
+    harness.shell.goToTab(ShellCubit.tabSearch);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     while (tester.takeException() != null) {}
@@ -52,17 +50,17 @@ void main() {
 
     // Commandes / Favoris / Profil : pas de header, grand titre 28 bold.
     for (final tab in [
-      AppState.tabOrders,
-      AppState.tabFavorites,
-      AppState.tabAccount,
+      ShellCubit.tabOrders,
+      ShellCubit.tabFavorites,
+      ShellCubit.tabAccount,
     ]) {
-      state.goToTab(tab);
+      harness.shell.goToTab(tab);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       while (tester.takeException() != null) {}
       expect(find.text(t('common.appName')), findsNothing, reason: 'tab $tab');
     }
-    state.goToTab(AppState.tabFavorites);
+    harness.shell.goToTab(ShellCubit.tabFavorites);
     await tester.pump();
     final titles = tester.widgetList<Text>(find.text(t('account.favorites')));
     expect(
@@ -76,6 +74,6 @@ void main() {
 
     await tester.pump(const Duration(seconds: 2));
     while (tester.takeException() != null) {}
-    state.dispose();
+    await harness.dispose();
   });
 }

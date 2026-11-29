@@ -5,9 +5,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/layout/kimchi_layout.dart';
-import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../features/auth/domain/entities/auth_session.dart';
 import '../features/auth/presentation/bloc/auth_bloc.dart';
+import '../features/admin/presentation/bloc/admin_bloc.dart';
+import '../features/admin/presentation/screens/admin_screen.dart';
 import '../features/auth/presentation/bloc/auth_state.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
@@ -15,12 +17,12 @@ import '../features/catalog/presentation/bloc/catalog_bloc.dart';
 import '../features/catalog/presentation/bloc/catalog_event.dart';
 import '../features/catalog/presentation/bloc/search_bloc.dart';
 import '../features/catalog/presentation/bloc/search_event.dart';
-import '../features/catalog/presentation/bloc/zone_cubit.dart';
 import '../features/categories/category_screen.dart';
 import '../features/favorites/favorites_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/item/item_screen.dart';
 import '../features/onboarding/onboarding_flow.dart';
+import '../features/onboarding/presentation/bloc/onboarding_cubit.dart';
 import '../features/account/account_screen.dart';
 import '../features/orders/order_detail_screen.dart';
 import '../features/orders/orders_screen.dart';
@@ -29,9 +31,12 @@ import '../features/orders/presentation/bloc/orders_bloc.dart';
 import '../features/search/search_screen.dart';
 import '../features/restaurant/presentation/bloc/item_bloc.dart';
 import '../features/restaurant/presentation/bloc/restaurant_bloc.dart';
+import '../features/restaurant_space/presentation/bloc/restaurant_space_bloc.dart';
+import '../features/restaurant_space/presentation/screens/restaurant_space_screen.dart';
 import '../features/restaurant/restaurant_screen.dart';
 import '../injection.dart';
 import 'client_shell.dart';
+import 'shell_cubit.dart';
 
 /// Router go_router de Kimchi : 5 onglets persistants (StatefulShellRoute),
 /// routes de détail, et guard auth branché sur l'unique [AuthBloc].
@@ -74,16 +79,12 @@ class _AuthRouterRefresh extends ChangeNotifier {
   }
 }
 
-GoRouter createAppRouter({
-  required AuthBloc authBloc,
-  required AppState appState,
-}) {
+GoRouter createAppRouter({required AuthBloc authBloc}) {
   final refresh = _AuthRouterRefresh(authBloc);
+  final shell = sl<ShellCubit>();
+  final onboarding = sl<OnboardingCubit>();
 
-  String branchPath() {
-    final index = appState.shellTab.clamp(0, _branchPaths.length - 1);
-    return _branchPaths[index];
-  }
+  String branchPath() => ShellCubit.pathOf(shell.state);
 
   String? redirect(BuildContext context, GoRouterState state) {
     final auth = authBloc.state;
@@ -101,6 +102,15 @@ GoRouter createAppRouter({
     if (protected && !auth.isAuthenticated) {
       final from = Uri.encodeComponent(location);
       return '/login?from=$from';
+    }
+    // Espaces métier : authz par rôle côté client, l'API reste la source de
+    // vérité (un role mismatch côté serveur donne 403).
+    if (location == '/restaurant-space' &&
+        auth.user?.role != AuthRole.restaurant) {
+      return '/account';
+    }
+    if (location == '/admin' && auth.user?.role != AuthRole.admin) {
+      return '/account';
     }
     return null;
   }
@@ -145,7 +155,7 @@ GoRouter createAppRouter({
 
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
-    initialLocation: appState.onboarded ? '/home' : '/onboarding',
+    initialLocation: onboarding.state.onboarded ? '/home' : '/onboarding',
     refreshListenable: refresh,
     redirect: redirect,
     routes: [
@@ -161,6 +171,29 @@ GoRouter createAppRouter({
         path: '/register',
         builder: (context, state) =>
             takeover(RegisterScreen(authBloc: authBloc)),
+      ),
+      GoRoute(
+        path: '/restaurant-space',
+        builder: (context, state) => takeover(
+          BlocProvider<RestaurantSpaceBloc>(
+            create: (_) => sl<RestaurantSpaceBloc>()
+              ..add(
+                RestaurantSpaceStarted(
+                  restaurantId: authBloc.state.user?.restaurantId,
+                ),
+              ),
+            child: const RestaurantSpaceScreen(),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/admin',
+        builder: (context, state) => takeover(
+          BlocProvider<AdminBloc>(
+            create: (_) => sl<AdminBloc>()..add(const AdminStarted()),
+            child: const AdminScreen(),
+          ),
+        ),
       ),
       // URL courtes : réécrites dans la branche courante pour garder le
       // même onglet actif (le web pousse la fiche restaurant dans le shell).
@@ -197,7 +230,7 @@ GoRouter createAppRouter({
                 GoRoute(
                   path: _branchPaths[i],
                   builder: (context, state) {
-                    final zoneId = appState.zoneId;
+                    final zoneId = onboarding.state.zoneId;
                     switch (i) {
                       case 0:
                         return BlocProvider<CatalogBloc>(
@@ -222,8 +255,9 @@ GoRouter createAppRouter({
                       case 3:
                         return const FavoritesScreen();
                       default:
-                        return BlocProvider<ZoneCubit>(
-                          create: (_) => sl<ZoneCubit>(),
+                        return BlocProvider<OrdersBloc>(
+                          create: (_) =>
+                              sl<OrdersBloc>()..add(const OrdersStarted()),
                           child: const AccountScreen(),
                         );
                     }
