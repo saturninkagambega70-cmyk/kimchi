@@ -11,14 +11,14 @@ Ex-produit **Ribo**, adapté au project book : même UI, même nom de domaine
 ```
 api/    API REST — Node 24, Express 5, Mongoose, TypeScript strict, Zod
 app/    App mobile — Flutter, flutter_bloc, go_router, get_it, dio
-docs/   design.pdf, report.pdf, slides.pdf, plans
+docs/   design.md, api.http, report.pdf, slides.pdf, plans
 ```
 
 ## Démarrage rapide
 
 ```bash
 # API (port 4000)
-cd api && cp .env.example .env   # remplir MONGO_URI + secrets JWT
+cd api && cp .env.example .env   # remplir MONGO_URI + secrets JWT (48+ chars)
 npm install && npm run dev
 
 # App (port — émulateur/appareil)
@@ -26,12 +26,94 @@ cd app && flutter pub get && flutter run \
   --dart-define=API_URL=http://localhost:4000
 ```
 
+Requêtes prêtes à l'emploi : [`docs/api.http`](docs/api.http) (REST Client /
+JetBrains HTTP Client). Healthcheck : `GET /health` à la racine.
+
+## API — table des endpoints
+
+Base `/api/v1`. Format d'erreur unique :
+`{ "error": { "code", "message", "details?" } }`.
+Succès liste : `{ "data": [...], "meta": { "page", "limit", "total" } }`.
+Ids Mongo validés (`ObjectId`), corps/query/params validés par Zod `.strict()`
+(422 en cas d'erreur). Montants **XOF entiers**. `Bearer` = access token JWT 15 min.
+
+| Méthode | Path | Rôle | Succès | Erreurs principales |
+|---|---|---|---|---|
+| GET | `/health` *(racine)* | public | 200 statut/service/db | — |
+| POST | `/auth/register` | public | 201 `{user, tokens}` | 409 email, 422 |
+| POST | `/auth/login` | public | 200 `{user, tokens}` | 401, 422 |
+| POST | `/auth/refresh` | refresh token (body) | 200 `{tokens}` rotatif | 401 révoqué/réutilisé, 422 |
+| POST | `/auth/logout` | refresh token (body) | 204 | 401, 422 |
+| GET | `/zones` | public | 200 `{data}` | — |
+| GET | `/restaurants?zoneId&q&page&limit` | public | 200 paginé + `openNow` | 422 |
+| GET | `/restaurants/:id` | public | 200 fiche + `menu{categories,items}` | 404, 422 |
+| PATCH | `/restaurants/:id` | restaurant (le sien), admin | 200 restaurant | 403 rôle, 404 autre resto, 422 |
+| GET | `/restaurants/:id/menu/categories` | restaurant (le sien), admin | 200 catégories (même inactives) | 404, 422 |
+| POST | `/restaurants/:id/menu/categories` | restaurant (le sien), admin | 201 catégorie | 404, 422 |
+| PATCH | `/restaurants/:id/menu/categories/:categoryId` | restaurant (le sien), admin | 200 catégorie | 404, 422 |
+| DELETE | `/restaurants/:id/menu/categories/:categoryId?permanent=true` | restaurant (le sien), admin | 200 désactivation (défaut) ; suppression si vide et `permanent=true` | 409 catégorie non vide, 404, 422 |
+| GET | `/restaurants/:id/menu/items?categoryId` | restaurant (le sien), admin | 200 plats (même indisponibles) | 404, 422 |
+| POST | `/restaurants/:id/menu/items` | restaurant (le sien), admin | 201 plat (`priceXof` entier) | 404 catégorie étrangère/inactive, 422 |
+| PATCH | `/restaurants/:id/menu/items/:itemId` | restaurant (le sien), admin | 200 plat | 404 plat/catégorie étrangers, 422 |
+| DELETE | `/restaurants/:id/menu/items/:itemId?permanent=true` | restaurant (le sien), admin | 200 `available=false` (défaut) ; suppression si `permanent=true` | 404, 422 |
+| GET | `/favorites` | customer | 200 `{data}` | 401 |
+| POST | `/favorites` | customer | 201 favori (restaurant **ou** item) | 401, 422 |
+| DELETE | `/favorites/:type/:id` | customer | 204 (`type` = `restaurant` \| `item`) | 401, 404, 422 |
+| GET | `/addresses` | customer | 200 `{data}` | 401 |
+| POST | `/addresses` | customer | 201 adresse | 401, 422 |
+| DELETE | `/addresses/:id` | customer | 204 | 401, 404, 422 |
+| POST | `/orders` | customer | 201 commande (prix recalculés serveur) | 401, 409 resto fermé, 422 (items/zone/min) |
+| GET | `/orders?page&limit&restaurantId` | customer (siennes) / restaurant (siennes) / admin (toutes) | 200 paginé | 401, 422 |
+| GET | `/orders/:id` | idem, scopé | 200 commande | 401, 404 (anti-fuite), 422 |
+| PATCH | `/orders/:id/status` | restaurant (son resto), admin | 200 commande | 401, 403 rôle, 404, 409 transition invalide, 422 |
+| POST | `/orders/:id/cancel` | customer (auteur, `placed`) | 200 commande | 401, 404, 409 trop tard, 422 |
+| POST | `/orders/:id/rating` | customer (auteur, `delivered`) | 201 note | 401, 404, 409 déjà noté, 422 |
+| GET | `/admin/overview` | admin | 200 compteurs + CA livré | 401, 403 |
+| PATCH | `/admin/restaurants/:id` | admin | 200 restaurant | 401, 403, 404, 422 |
+
+Règles d'autorisation : un client ne voit que ses commandes/adresses/favoris
+(404 pour une ressource d'autrui, pas 403) ; un restaurateur ne modifie que SON
+restaurant et SON menu (404 sinon) ; l'admin conserve tous les droits. Les
+transitions de commande passent toujours par la machine à états pure
+`canTransition()` (`placed → accepted → preparing → ready → picked_up → delivered`,
+`cancelled` depuis `placed`/`accepted` selon l'acteur).
+
+## Tests
+
+```bash
+cd api
+npm run typecheck     # 0 erreur TS (strict + exactOptionalPropertyTypes)
+npm test              # vitest : unitaires + intégration MongoDB en mémoire
+```
+
+Les tests DB démarrent **une instance `mongodb-memory-server` isolée** (port
+aléatoire, `dbPath` temporaire, base `kimchi_test`) via `test/global-setup.ts` ;
+les collections sont vidées entre les tests. Aucun service Mongo local n'est
+nécessaire.
+
+Le binaire `mongod` fourni par `mongodb-memory-server` est lié à OpenSSL 3.
+Sur Fedora 45 (OpenSSL 4 uniquement), le script `pretest`
+`api/scripts/ensure-mongo-libs.mjs` récupère sans root le paquet de
+compatibilité et l'extrait dans `api/node_modules/.cache/kimchi-openssl3` :
+
+```bash
+npm approve-scripts mongodb-memory-server   # npm ≥ 11 : npm install-scripts approve mongodb-memory-server
+npm run setup:mongo-libs                     # idempotent, forcé aussi par npm test
+```
+
+Sur un système sans `dnf`, installer `libssl3` (Debian/Ubuntu) ou définir
+`KIMCHI_MONGO_LIB_DIR` vers un dossier contenant `libcrypto.so.3` et
+`libssl.so.3`.
+
 ## État
 
 - [x] `app/` : UI Kimchi complète (ex-Ribo), `flutter analyze` clean
-- [x] `api/` : squelette `/health`, erreurs uniformes, env validé
-- [ ] Auth register/login/refresh/logout (jalon M2)
-- [ ] Features complètes (jalon M3)
-- [ ] i18n FR/EN + release APK (jalon M4)
+- [x] `api/` : auth (register/login/refresh rotatif/logout), catalog, menu CRUD
+      restaurant, orders + machine à états, favoris, adresses, admin
+- [x] `api/` : typecheck clean, tests unitaires + intégration DB verts
+- [x] `docs/api.http` + table des endpoints ci-dessus
+- [ ] Features app restantes + i18n EN + release APK (jalons M3/M4)
+- [ ] Déploiement API (Atlas + hosting) → `API_URL`
 
-Voir `AGENTS.md` (règles + état), `docs/design.md` (design M1), `docs/plan-migration.md` §6 (reste à faire exhaustif).
+Voir `AGENTS.md` (règles + état), `docs/design.md` (design M1),
+`docs/plan-migration.md` §6 (reste à faire exhaustif).

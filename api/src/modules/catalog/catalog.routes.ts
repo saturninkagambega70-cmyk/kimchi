@@ -3,20 +3,22 @@ import { z } from "zod";
 import { Zone } from "./zone.model.js";
 import { Restaurant, isOpenNow } from "./restaurant.model.js";
 import { MenuCategory, MenuItem } from "./menu.model.js";
-import { validate } from "../../middleware/validate.js";
+import {
+  bodySchema,
+  paramsSchema,
+  querySchema,
+  validate,
+  validated,
+  type ValidatedBody,
+  type ValidatedParams,
+  type ValidatedQuery,
+} from "../../middleware/validate.js";
 import { notFound } from "../../lib/errors.js";
-import { objectIdSchema } from "../auth/auth.dto.js";
+import { assertRestaurantAccess } from "./ownership.js";
+import { restaurantIdParams, restaurantUpdateSchema } from "./catalog.dto.js";
 import { requireAuth, requireRole } from "../auth/auth.middleware.js";
 
 export const catalogRouter = Router();
-
-const patchOwnRestaurant = z
-  .object({
-    acceptingOrders: z.boolean().optional(),
-    name: z.string().trim().min(1).max(120).optional(),
-    minOrderXof: z.number().int().min(0).optional(),
-  })
-  .strict();
 
 const listQuery = z
   .object({
@@ -36,12 +38,12 @@ catalogRouter.get("/zones", async (_req, res, next) => {
   }
 });
 
-catalogRouter.get("/restaurants", validate(listQuery), async (req, res, next) => {
+catalogRouter.get("/restaurants", validate(querySchema(listQuery)), async (req, res, next) => {
   try {
-    const { zoneId, q, page, limit } = req.query as unknown as z.infer<typeof listQuery>;
+    const { zoneId, q, page, limit } = validated<ValidatedQuery<z.infer<typeof listQuery>>>(req).query;
     const filter: Record<string, unknown> = {};
-    if (zoneId) filter.zoneId = zoneId;
-    if (q) filter.name = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
+    if (zoneId !== undefined) filter.zoneId = zoneId;
+    if (q !== undefined) filter.name = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     const [items, total] = await Promise.all([
       Restaurant.find(filter)
         .sort({ ratingAvg: -1, name: 1 })
@@ -59,25 +61,23 @@ catalogRouter.get("/restaurants", validate(listQuery), async (req, res, next) =>
   }
 });
 
-// Restaurant (le sien uniquement) ou admin : ouverture/fermeture et réglages.
-// Un restaurant qui vise un autre id reçoit 404 (anti-fuite d'existence).
+// Restaurant (le sien uniquement) ou admin : réglages et ouverture/fermeture.
+// Un restaurateur qui vise un autre id reçoit 404 (anti-fuite d'existence).
 catalogRouter.patch(
   "/restaurants/:id",
   requireAuth,
   requireRole("restaurant", "admin"),
-  validate(z.object({ params: z.object({ id: objectIdSchema }).strict() })),
-  validate(patchOwnRestaurant),
+  validate(paramsSchema(restaurantIdParams)),
+  validate(bodySchema(restaurantUpdateSchema)),
   async (req, res, next) => {
     try {
-      const id = String(req.params.id);
-      const auth = req.auth!;
-      if (auth.role === "restaurant" && auth.restaurantId !== id) {
-        throw notFound("Restaurant introuvable");
-      }
+      const { id } = validated<ValidatedParams<z.infer<typeof restaurantIdParams>>>(req).params;
+      assertRestaurantAccess(req.auth!, id);
+      const body = validated<ValidatedBody<z.infer<typeof restaurantUpdateSchema>>>(req).body;
       const restaurant = await Restaurant.findByIdAndUpdate(
         id,
-        { $set: req.body },
-        { new: true },
+        { $set: body },
+        { new: true, runValidators: true },
       ).lean();
       if (!restaurant) throw notFound("Restaurant introuvable");
       res.json({ data: restaurant });
@@ -87,14 +87,19 @@ catalogRouter.patch(
   },
 );
 
-catalogRouter.get("/restaurants/:id", async (req, res, next) => {
+catalogRouter.get("/restaurants/:id", validate(paramsSchema(restaurantIdParams)), async (req, res, next) => {
   try {
-    const restaurant = await Restaurant.findById(req.params.id).lean();
+    const { id } = validated<ValidatedParams<z.infer<typeof restaurantIdParams>>>(req).params;
+    const restaurant = await Restaurant.findById(id).lean();
     if (!restaurant) throw notFound("Restaurant introuvable");
-    const [categories, items] = await Promise.all([
-      MenuCategory.find({ restaurantId: restaurant._id }).sort({ sortOrder: 1, name: 1 }).lean(),
-      MenuItem.find({ restaurantId: restaurant._id, available: true }).sort({ name: 1 }).lean(),
-    ]);
+    // Le menu public n'expose que les catégories actives et les plats dispos.
+    const categories = await MenuCategory.find({ restaurantId: restaurant._id, active: { $ne: false } })
+      .sort({ sortOrder: 1, name: 1 })
+      .lean();
+    const activeIds = categories.map((c) => c._id);
+    const items = await MenuItem.find({ restaurantId: restaurant._id, available: true, categoryId: { $in: activeIds } })
+      .sort({ name: 1 })
+      .lean();
     res.json({
       data: {
         ...restaurant,

@@ -6,7 +6,14 @@ import { Address } from "./address.model.js";
 import { requireAuth, requireRole } from "../auth/auth.middleware.js";
 import { objectIdSchema } from "../auth/auth.dto.js";
 import { notFound } from "../../lib/errors.js";
-import { validate } from "../../middleware/validate.js";
+import {
+  bodySchema,
+  paramsSchema,
+  validate,
+  validated,
+  type ValidatedBody,
+  type ValidatedParams,
+} from "../../middleware/validate.js";
 
 export const socialRouter = Router();
 socialRouter.use(requireAuth, requireRole("customer"));
@@ -26,28 +33,28 @@ const favSchema = z.object({
   message: "Exactement un de restaurantId / menuItemId",
 });
 
-socialRouter.post("/favorites", validate(favSchema), async (req, res, next) => {
+socialRouter.post("/favorites", validate(bodySchema(favSchema)), async (req, res, next) => {
   try {
+    const body = validated<ValidatedBody<z.infer<typeof favSchema>>>(req).body;
+    const target = body.restaurantId
+      ? { restaurantId: new Types.ObjectId(body.restaurantId) }
+      : { menuItemId: new Types.ObjectId(body.menuItemId!) };
     const doc = await Favorite.findOneAndUpdate(
-      { userId: req.auth!.sub, ...pickTarget(req.body) },
-      { $setOnInsert: { userId: new Types.ObjectId(req.auth!.sub), ...toIds(req.body) } },
+      { userId: req.auth!.sub, ...target },
+      { $setOnInsert: { userId: new Types.ObjectId(req.auth!.sub), ...target } },
       { upsert: true, new: true },
     ).lean();
     res.status(201).json({ data: doc });
   } catch (err) { next(err); }
 });
 
-function pickTarget(b: { restaurantId?: string; menuItemId?: string }) {
-  return b.restaurantId ? { restaurantId: new Types.ObjectId(b.restaurantId) } : { menuItemId: new Types.ObjectId(b.menuItemId!) };
-}
-function toIds(b: { restaurantId?: string; menuItemId?: string }) {
-  return b.restaurantId ? { restaurantId: new Types.ObjectId(b.restaurantId) } : { menuItemId: new Types.ObjectId(b.menuItemId!) };
-}
+const favoriteParams = z
+  .object({ type: z.enum(["restaurant", "item"]), id: objectIdSchema })
+  .strict();
 
-socialRouter.delete("/favorites/:type/:id", async (req, res, next) => {
+socialRouter.delete("/favorites/:type/:id", validate(paramsSchema(favoriteParams)), async (req, res, next) => {
   try {
-    const { type, id } = req.params;
-    if (!["restaurant", "item"].includes(type) || !/^[0-9a-fA-F]{24}$/.test(id)) throw notFound();
+    const { type, id } = validated<ValidatedParams<z.infer<typeof favoriteParams>>>(req).params;
     const field = type === "restaurant" ? "restaurantId" : "menuItemId";
     const r = await Favorite.deleteOne({ userId: req.auth!.sub, [field]: new Types.ObjectId(id) });
     if (r.deletedCount === 0) throw notFound("Favori introuvable");
@@ -70,16 +77,20 @@ const addressSchema = z.object({
   lng: z.number().min(-180).max(180).optional(),
 }).strict();
 
-socialRouter.post("/addresses", validate(addressSchema), async (req, res, next) => {
+socialRouter.post("/addresses", validate(bodySchema(addressSchema)), async (req, res, next) => {
   try {
-    const doc = await Address.create({ userId: new Types.ObjectId(req.auth!.sub), ...req.body });
+    const body = validated<ValidatedBody<z.infer<typeof addressSchema>>>(req).body;
+    const doc = await Address.create({ userId: new Types.ObjectId(req.auth!.sub), ...body });
     res.status(201).json({ data: doc.toObject() });
   } catch (err) { next(err); }
 });
 
-socialRouter.delete("/addresses/:id", async (req, res, next) => {
+const addressParams = z.object({ id: objectIdSchema }).strict();
+
+socialRouter.delete("/addresses/:id", validate(paramsSchema(addressParams)), async (req, res, next) => {
   try {
-    const r = await Address.deleteOne({ _id: req.params.id, userId: req.auth!.sub });
+    const { id } = validated<ValidatedParams<z.infer<typeof addressParams>>>(req).params;
+    const r = await Address.deleteOne({ _id: new Types.ObjectId(id), userId: req.auth!.sub });
     if (r.deletedCount === 0) throw notFound("Adresse introuvable");
     res.status(204).end();
   } catch (err) { next(err); }

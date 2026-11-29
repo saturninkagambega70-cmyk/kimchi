@@ -71,7 +71,7 @@ flutter analyze && flutter test # analyze DOIT rester clean (CI l'exige)
 ## Pièges connus
 
 - `mongodb-memory-server` : postinstall bloqué par allow-scripts →
-  `npm approve-scripts mongodb-memory-server` (ou `npm rebuild`) avant les tests DB.
+  `npm install-scripts approve mongodb-memory-server` (npm ≥ 11 ; `npm approve-scripts mongodb-memory-server` sur les versions précédentes) avant les tests DB. Sur Fedora 45 (OpenSSL 4), `npm test` prépare automatiquement la compatibilité OpenSSL 3 via `api/scripts/ensure-mongo-libs.mjs` (détails dans README).
 - `vitest.config.ts` fournit les env de test — ne pas les supprimer.
 - `app/pubspec.yaml` : `name: kimchi_client` (package Dart) mais nom affiché
   `Kimchi`. Renommage déjà fait : plus aucun `ribo` dans `app/`.

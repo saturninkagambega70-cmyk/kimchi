@@ -1,0 +1,263 @@
+# Kimchi API — requêtes prêtes à l'emploi (REST Client / JetBrains HTTP Client)
+# Démarrer l'API : cd api && npm run dev   (port 4000)
+# Base : /api/v1 — erreurs : { error: { code, message, details? } }
+# Listes : { data: [...], meta: { page, limit, total } }
+# Montants : XOF entiers (jamais de float).
+
+@host = http://localhost:4000
+@base = {{host}}/api/v1
+@zoneId = ouaga-2000
+@restaurantId = 000000000000000000000000
+@categoryId = 000000000000000000000000
+@itemId = 000000000000000000000000
+@orderId = 000000000000000000000000
+@addressId = 000000000000000000000000
+# Remplacer après login (ou exécuter le script de capture sous /auth/login).
+@accessToken = COLLER_ACCESS_TOKEN_ICI
+@refreshToken = COLLER_REFRESH_TOKEN_ICI
+
+### Health (racine, pas de /api/v1)
+GET {{host}}/health
+
+### Auth — inscription (role optionnel : customer | restaurant | admin)
+POST {{base}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "client@example.test",
+  "password": "Password123!",
+  "name": "Client Kimchi",
+  "phone": "+226 00 00 00 00",
+  "role": "customer"
+}
+
+### Auth — connexion (capture automatique des tokens dans JetBrains)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "client@example.test",
+  "password": "Password123!"
+}
+
+> {%
+  client.global.set("accessToken", response.body.tokens.accessToken);
+  client.global.set("refreshToken", response.body.tokens.refreshToken);
+  client.global.set("userId", response.body.user.id);
+%}
+
+### Auth — refresh rotatif (l'ancien token devient invalide ; réutilisation = révocation de la chaîne)
+POST {{base}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Auth — déconnexion de la session courante
+POST {{base}}/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+### Zones (public)
+GET {{base}}/zones
+
+### Restaurants — liste paginée, filtrée par zone et recherche
+GET {{base}}/restaurants?zoneId={{zoneId}}&q=awa&page=1&limit=20
+
+### Restaurants — fiche + menu public (catégories actives, plats disponibles)
+GET {{base}}/restaurants/{{restaurantId}}
+
+### Restaurants — réglages (propriétaire du restaurant ou admin)
+PATCH {{base}}/restaurants/{{restaurantId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Chez Awa",
+  "address": "Av. Kwame Nkrumah, Ouagadougou",
+  "phone": "+226 00 00 00 00",
+  "acceptingOrders": true,
+  "minOrderXof": 1000,
+  "deliveryFeeXof": 500,
+  "prepTimeMin": 20,
+  "openHourMinutes": 480,
+  "closeHourMinutes": 1320
+}
+
+### Menu — catégories du restaurant (propriétaire/admin, inclut les catégories désactivées)
+GET {{base}}/restaurants/{{restaurantId}}/menu/categories
+Authorization: Bearer {{accessToken}}
+
+### Menu — créer une catégorie
+POST {{base}}/restaurants/{{restaurantId}}/menu/categories
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Plats du jour",
+  "sortOrder": 1
+}
+
+### Menu — renommer / réactiver une catégorie
+PATCH {{base}}/restaurants/{{restaurantId}}/menu/categories/{{categoryId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Plats du jour",
+  "sortOrder": 2,
+  "active": true
+}
+
+### Menu — désactiver une catégorie ET ses plats (défaut)
+DELETE {{base}}/restaurants/{{restaurantId}}/menu/categories/{{categoryId}}
+Authorization: Bearer {{accessToken}}
+
+### Menu — supprimer réellement une catégorie VIDE uniquement
+DELETE {{base}}/restaurants/{{restaurantId}}/menu/categories/{{categoryId}}?permanent=true
+Authorization: Bearer {{accessToken}}
+
+### Menu — plats du restaurant (propriétaire/admin, inclut les plats indisponibles)
+GET {{base}}/restaurants/{{restaurantId}}/menu/items?categoryId={{categoryId}}
+Authorization: Bearer {{accessToken}}
+
+### Menu — créer un plat (prix XOF entier)
+POST {{base}}/restaurants/{{restaurantId}}/menu/items
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "categoryId": "{{categoryId}}",
+  "name": "Riz gras",
+  "description": "Riz aux tomates, viande et légumes",
+  "priceXof": 1500,
+  "available": true,
+  "photo": "",
+  "ingredients": ["riz", "tomates", "viande"]
+}
+
+### Menu — modifier un plat (prix recalculé côté serveur sur les nouvelles commandes)
+PATCH {{base}}/restaurants/{{restaurantId}}/menu/items/{{itemId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "priceXof": 1800,
+  "available": false
+}
+
+### Menu — rendre un plat indisponible (défaut)
+DELETE {{base}}/restaurants/{{restaurantId}}/menu/items/{{itemId}}
+Authorization: Bearer {{accessToken}}
+
+### Menu — supprimer réellement un plat
+DELETE {{base}}/restaurants/{{restaurantId}}/menu/items/{{itemId}}?permanent=true
+Authorization: Bearer {{accessToken}}
+
+### Commandes — passer commande (prix TOUJOURS recalculés serveur ; pas de prix dans le body)
+POST {{base}}/orders
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": "{{restaurantId}}",
+  "items": [
+    { "menuItemId": "{{itemId}}", "qty": 2, "note": "Sans piment" }
+  ],
+  "fulfillmentMode": "delivery",
+  "address": "Ouaga 2000, près du marché",
+  "contactName": "Client Kimchi",
+  "contactPhone": "+226 00 00 00 00",
+  "paymentMethod": "cash"
+}
+
+### Commandes — liste scopée (client : siennes ; restaurant : les siennes ; admin : toutes)
+GET {{base}}/orders?page=1&limit=20
+
+### Commandes — détail (404 si la commande n'appartient pas à l'appelant)
+GET {{base}}/orders/{{orderId}}
+Authorization: Bearer {{accessToken}}
+
+### Commandes — avancer le statut (placed → accepted → preparing → ready → picked_up → delivered)
+PATCH {{base}}/orders/{{orderId}}/status
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "status": "accepted"
+}
+
+### Commandes — annulation client (uniquement depuis placed)
+POST {{base}}/orders/{{orderId}}/cancel
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "reason": "Changement d'avis"
+}
+
+### Commandes — note après livraison (1..5, une seule fois)
+POST {{base}}/orders/{{orderId}}/rating
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "score": 5,
+  "comment": "Très bon riz gras"
+}
+
+### Favoris — liste du client connecté
+GET {{base}}/favorites
+Authorization: Bearer {{accessToken}}
+
+### Favoris — ajouter un restaurant OU un plat (exactement un des deux)
+POST {{base}}/favorites
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "restaurantId": "{{restaurantId}}"
+}
+
+### Favoris — retirer (type = restaurant | item)
+DELETE {{base}}/favorites/restaurant/{{restaurantId}}
+Authorization: Bearer {{accessToken}}
+
+### Adresses — liste du client connecté
+GET {{base}}/addresses
+Authorization: Bearer {{accessToken}}
+
+### Adresses — créer
+POST {{base}}/addresses
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "label": "Maison",
+  "line": "Ouaga 2000, secteur 4",
+  "zoneId": "{{zoneId}}",
+  "lat": 12.3651,
+  "lng": -1.5419
+}
+
+### Adresses — supprimer (404 si l'adresse appartient à un autre client)
+DELETE {{base}}/addresses/{{addressId}}
+Authorization: Bearer {{accessToken}}
+
+### Admin — vue d'ensemble (compteurs + CA livré)
+GET {{base}}/admin/overview
+Authorization: Bearer {{accessToken}}
+
+### Admin — modifier n'importe quel restaurant
+PATCH {{base}}/admin/restaurants/{{restaurantId}}
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "acceptingOrders": false,
+  "minOrderXof": 2000
+}
