@@ -77,10 +77,10 @@ depuis n'importe quel clone, ou branche `archive/maquettes-quiz` sur GitHub.
 - Typecheck clean, tests vitest verts.
 
 ### API — reste à faire
-- [ ] Tests d'intégration DB (mongodb-memory-server) : auth flow, authz user B ≠ A par ressource, transitions invalides. Le postinstall mongodb-memory-server a été bloqué par allow-scripts → `npm approve-scripts mongodb-memory-server` ou install manuelle du binaire.
-- [ ] `PATCH /restaurants/:id` côté restaurant (le sien) — seul admin existe pour l'instant.
-- [ ] Menu CRUD restaurant (créer/modifier plats) — endpoints absents.
-- [ ] `docs/api.http` ou OpenAPI + table endpoints dans README.
+- [x] Tests d'intégration DB (mongodb-memory-server) : auth flow, authz user B ≠ A par ressource, transitions invalides (`canTransition`). Postinstall débloqué via `npm install-scripts approve mongodb-memory-server` ; compatibilité OpenSSL 3 sur Fedora 45 gérée par `api/scripts/ensure-mongo-libs.mjs` (voir README).
+- [x] `PATCH /restaurants/:id` côté restaurant (le sien, 404 anti-fuite) — admin conserve l'accès.
+- [x] Menu CRUD restaurant : catégories et plats (création, modification, désactivation/suppression, XOF entiers, propriété stricte).
+- [x] `docs/api.http` (requêtes prêtes à l'emploi) + table endpoints complète dans README.
 - [ ] Déploiement (Atlas + hosting) → `API_URL`.
 
 ### App — reste à faire (le gros morceau)

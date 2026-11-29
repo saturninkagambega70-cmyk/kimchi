@@ -1,30 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../core/i18n/i18n.dart';
 import '../core/models/models.dart';
-import '../core/state/app_state.dart';
 import '../core/theme/app_theme.dart';
+import '../features/cart/cart.dart';
 import 'press_scale.dart';
 
 /// Bouton d'ajout au panier unifie — design system Kimchi :
 /// - [AddToCartButton.pill] : Pilule d'ajout textuelle (« Ajouter » -> « Ajouté » 1,5s).
 /// - [AddToCartButton.icon] : Bouton circulaire compact (+) pour rails et cartes denses.
 class AddToCartButton extends StatefulWidget {
-  const AddToCartButton.pill({
-    super.key,
-    required this.item,
-  })  : onTap = null,
-        tooltip = null,
-        isIconVariant = false;
+  const AddToCartButton.pill({super.key, required this.item})
+    : onTap = null,
+      tooltip = null,
+      isIconVariant = false;
 
-  const AddToCartButton.icon({
-    super.key,
-    required this.onTap,
-    this.tooltip,
-  })  : item = null,
-        isIconVariant = true;
+  const AddToCartButton.icon({super.key, required this.onTap, this.tooltip})
+    : item = null,
+      isIconVariant = true;
 
   final MenuItemModel? item;
   final VoidCallback? onTap;
@@ -41,7 +36,7 @@ class _AddToCartButtonState extends State<AddToCartButton> {
   void _addPill() {
     final item = widget.item;
     if (item == null || !item.available || _justAdded) return;
-    context.read<AppState>().addLine(item);
+    context.read<CartCubit>().add(cartLineFromMenuItem(item));
     setState(() => _justAdded = true);
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (mounted) setState(() => _justAdded = false);
@@ -68,7 +63,11 @@ class _AddToCartButtonState extends State<AddToCartButton> {
                 color: KimchiColors.primary,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(LucideIcons.plus, size: 18, color: KimchiColors.ivory),
+              child: const Icon(
+                LucideIcons.plus,
+                size: 18,
+                color: KimchiColors.ivory,
+              ),
             ),
           ),
         ),

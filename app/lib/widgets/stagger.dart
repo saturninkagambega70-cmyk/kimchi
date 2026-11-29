@@ -13,8 +13,7 @@ class Stagger extends StatefulWidget {
   State<Stagger> createState() => _StaggerState();
 }
 
-class _StaggerState extends State<Stagger>
-    with SingleTickerProviderStateMixin {
+class _StaggerState extends State<Stagger> with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _opacity;
   late final Animation<Offset> _offset;
@@ -23,8 +22,13 @@ class _StaggerState extends State<Stagger>
   void initState() {
     super.initState();
     // fade-up 0.5s ease-spring — retard en marches de 60 ms (n+9 → 480 ms).
-    final delay = Duration(milliseconds: 60 * (widget.index < 8 ? widget.index : 8));
-    _controller = AnimationController(vsync: this, duration: const Duration(milliseconds: 500));
+    final delay = Duration(
+      milliseconds: 60 * (widget.index < 8 ? widget.index : 8),
+    );
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
     _opacity = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
     _offset = Tween(
       begin: const Offset(0, 0.35),

@@ -1,5 +1,6 @@
 /// Modeles du domaine client — portes depuis `kimchi-client-web/src/db/schema.ts`
 library;
+
 /// et `src/lib/domain/*`. Prototype mobile : tout en memoire, meme vocabulaire.
 
 /// Zone de livraison (s03) — ancre nommee choisie par l'invite, pas un GPS.
@@ -83,6 +84,7 @@ class RestaurantModel {
     required this.pickupEnabled,
     required this.fullCodEnabled,
     this.phoneE164,
+    this.deliveryFeeXof,
   });
 
   final String id;
@@ -108,6 +110,10 @@ class RestaurantModel {
   /// Téléphone E.164 du restaurant (ex: `+22670123456`). Null = section
   /// téléphone masquée — jamais de numéro inventé (seed à renseigner).
   final String? phoneE164;
+
+  /// Frais de livraison de la zone active (API). Null = palier de base du
+  /// prototype (`deliveryFee(0)`) quand le catalogue legacy est utilisé.
+  final int? deliveryFeeXof;
 
   /// Ouvert maintenant — pilote la puce Ouvert/Ferme (AC4 : les horaires
   /// fermes ne retirent pas le restaurant de la liste).
@@ -136,11 +142,11 @@ class SavedAddress {
   final double lng;
 
   Map<String, Object> toJson() => {
-        'zoneId': zoneId,
-        'landmark': landmark,
-        'lat': lat,
-        'lng': lng,
-      };
+    'zoneId': zoneId,
+    'landmark': landmark,
+    'lat': lat,
+    'lng': lng,
+  };
 
   static SavedAddress? fromJson(Map<String, Object?> json) {
     final zoneId = json['zoneId'];
@@ -225,7 +231,19 @@ enum PaymentMode { prepaidOrange, prepaidMoov, codFull, codPartial, pickup }
 
 /// Statut de commande — etats checkpoint honnetes uniquement (FR-08 :
 /// jamais de fausse carte, jamais de faux statut).
-enum OrderStatus { placed, accepted, preparing, ready, onTheWay, delivered, declined }
+enum OrderStatus {
+  placed,
+  accepted,
+  preparing,
+  ready,
+  onTheWay,
+  delivered,
+  declined,
+
+  /// Annulation par le client (`cancelled` côté API), distincte de `declined`
+  /// qui reste un refus du restaurant.
+  cancelled,
+}
 
 /// Checkpoint horodate — la verite serveur affichee telle quelle.
 class OrderCheckpoint {
@@ -248,13 +266,15 @@ class MultiRestaurantCheckoutSummary {
 
   /// Groupes dans l'ordre d'ajout : resto + lignes + sous-total + fee + min.
   final List<
-      ({
-        RestaurantModel restaurant,
-        List<CartLine> lines,
-        int subtotalXof,
-        int feeXof,
-        int minOrderXof,
-      })> groups;
+    ({
+      RestaurantModel restaurant,
+      List<CartLine> lines,
+      int subtotalXof,
+      int feeXof,
+      int minOrderXof,
+    })
+  >
+  groups;
   final int totalItemsCount;
   final int totalFoodXof;
 
@@ -265,10 +285,10 @@ class MultiRestaurantCheckoutSummary {
   int get grandTotalXof => totalFoodXof + totalDeliveryFeeXof;
 
   /// Chaque restaurant atteint sa commande minimale.
-  bool get allMinOrdersMet => groups.every(
-        (g) => g.subtotalXof >= g.minOrderXof,
-      );
+  bool get allMinOrdersMet =>
+      groups.every((g) => g.subtotalXof >= g.minOrderXof);
 }
+
 class OrderModel {
   const OrderModel({
     required this.id,
@@ -292,8 +312,7 @@ class OrderModel {
   final List<OrderCheckpoint> checkpoints;
   final String? addressHint;
 
-  int get subtotalXof =>
-      lines.fold(0, (sum, line) => sum + line.totalXof);
+  int get subtotalXof => lines.fold(0, (sum, line) => sum + line.totalXof);
   int get totalXof => subtotalXof + deliveryFeeXof;
 
   OrderStatus get status =>
@@ -307,26 +326,31 @@ class OrderModel {
 }
 
 /// Extension labels i18n des statuts — cle `client.orders.status.*`
-/// (held/accepted/preparing/ready/en_route/delivered/rejected).
+/// (`rejected`/`refused` = refus restaurant, `cancelled` = annulation client).
 extension OrderStatusI18n on OrderStatus {
   String get labelKey => switch (this) {
-        OrderStatus.placed => 'client.orders.status.held',
-        OrderStatus.accepted => 'client.orders.status.accepted',
-        OrderStatus.preparing => 'client.orders.status.preparing',
-        OrderStatus.ready => 'client.orders.status.ready',
-        OrderStatus.onTheWay => 'client.orders.status.en_route',
-        OrderStatus.delivered => 'client.orders.status.delivered',
-        OrderStatus.declined => 'client.orders.status.rejected',
-      };
+    OrderStatus.placed => 'client.orders.status.held',
+    OrderStatus.accepted => 'client.orders.status.accepted',
+    OrderStatus.preparing => 'client.orders.status.preparing',
+    OrderStatus.ready => 'client.orders.status.ready',
+    OrderStatus.onTheWay => 'client.orders.status.en_route',
+    OrderStatus.delivered => 'client.orders.status.delivered',
+    OrderStatus.declined => 'client.orders.status.rejected',
+    OrderStatus.cancelled => 'client.orders.status.cancelled',
+  };
+
+  /// Les fonds ne sont plus détenus après annulation ou refus.
+  bool get fundsHeld =>
+      this != OrderStatus.declined && this != OrderStatus.cancelled;
 }
 
 /// Cles i18n checkout pour le dernier moyen de paiement (`account.payment`).
 extension PaymentModeI18n on PaymentMode {
   String get checkoutKey => switch (this) {
-        PaymentMode.prepaidOrange => 'client.checkout.orange',
-        PaymentMode.prepaidMoov => 'client.checkout.moov',
-        PaymentMode.codFull => 'client.checkout.cod',
-        PaymentMode.codPartial => 'client.checkout.codPartial',
-        PaymentMode.pickup => 'client.checkout.pickup',
-      };
+    PaymentMode.prepaidOrange => 'client.checkout.orange',
+    PaymentMode.prepaidMoov => 'client.checkout.moov',
+    PaymentMode.codFull => 'client.checkout.cod',
+    PaymentMode.codPartial => 'client.checkout.codPartial',
+    PaymentMode.pickup => 'client.checkout.pickup',
+  };
 }

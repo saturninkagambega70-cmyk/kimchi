@@ -12,7 +12,39 @@
     "email": "Email",
     "password": "Mot de passe",
     "forgotPassword": "Mot de passe oublié ?",
-    "continueWithGoogle": "Continuer avec Google"
+    "continueWithGoogle": "Continuer avec Google",
+    "googleUnavailable": "La connexion Google n'est pas encore disponible. Utilisez votre email et votre mot de passe."
+  },
+  "auth": {
+    "loginTitle": "Se connecter",
+    "loginIntro": "Retrouvez vos favoris et vos commandes avec votre compte.",
+    "registerTitle": "Créer un compte",
+    "registerIntro": "Un compte garde vos favoris et votre historique sur ce téléphone.",
+    "nameLabel": "Votre nom",
+    "emailHint": "vous@exemple.com",
+    "passwordHint": "8 caractères minimum",
+    "submitLogin": "Se connecter",
+    "submitRegister": "Créer mon compte",
+    "noAccount": "Pas encore de compte ?",
+    "haveAccount": "Déjà un compte ?",
+    "switchToRegister": "Inscrivez-vous",
+    "switchToLogin": "Connectez-vous",
+    "working": "Connexion en cours…",
+    "retry": "Réessayer",
+    "errors": {
+      "network": "Pas de connexion — vérifiez le réseau et réessayez.",
+      "server": "Le service est indisponible — réessayez.",
+      "validation": "Vérifiez les champs indiqués.",
+      "invalidEmail": "Saisissez une adresse e-mail valide.",
+      "passwordTooShort": "8 caractères minimum.",
+      "passwordRequired": "Saisissez votre mot de passe.",
+      "nameRequired": "Saisissez votre nom.",
+      "emailTaken": "Cette adresse e-mail est déjà utilisée.",
+      "invalidCredentials": "Email ou mot de passe incorrect.",
+      "sessionExpired": "Session expirée — reconnectez-vous.",
+      "rateLimited": "Trop de tentatives, réessayez plus tard.",
+      "cache": "Stockage local indisponible — réessayez."
+    }
   },
   "client": {
     "zone": "Zone : {zone}",
@@ -20,7 +52,8 @@
     "zones": {
       "ouaga-2000": "Ouaga 2000",
       "centre-ville": "Centre-ville",
-      "gounghin": "Gounghin"
+      "gounghin": "Gounghin",
+      "koudougou": "Koudougou"
     },
     "nav": {
       "label": "Navigation",
@@ -91,7 +124,7 @@
       },
       "phone": {
         "title": "Connexion ou Inscription",
-        "body": "Entrez votre numéro pour continuer. Nous vous enverrons un code de confirmation par SMS.",
+        "body": "Connectez-vous avec votre email et votre mot de passe pour retrouver vos commandes. Vous pouvez aussi continuer sans compte.",
         "optional": "Facultatif — vous commandez aussi bien sans compte.",
         "cta": "Continuer",
         "invalid": "Numéro invalide. Vérifiez les 8 chiffres après +226.",
@@ -106,7 +139,10 @@
         "wrongCode": "Code incorrect — {n} tentatives restantes",
         "expired": "Code expiré — demandez-en un nouveau.",
         "blocked": "Vérification temporairement bloquée. Réessayez dans 5 min.",
-        "error": "Une erreur est survenue — réessayez."
+        "error": "Une erreur est survenue — réessayez.",
+        "demoHint": "Mode démo — aucun SMS envoyé. Code de test : 123456",
+        "demoFill": "Remplir le code de test",
+        "demoWrongCode": "Mode démo — utilisez le code de test 123456."
       },
       "done": {
         "title": "C'est noté, bienvenue !",
@@ -176,6 +212,7 @@
       "ratingNone": "-",
       "unavailable": "Épuisé",
       "noDescription": "Pas de description pour ce plat.",
+      "notFound": "Plat introuvable.",
       "prepIn": "Prép. {min} min",
       "qty": "Quantité",
       "add": "Ajouter",
@@ -215,8 +252,16 @@
       "chooseOnMap": "Choisir sur la carte",
       "yourPosition": "Votre position",
       "myPosition": "Ma position",
+      "locateMe": "Me localiser",
+      "openInteractiveMap": "Ouvrir la carte interactive",
+      "coordinates": "GPS : {lat}, {lng}",
+      "zoomIn": "Zoomer",
+      "zoomOut": "Dézoomer",
+      "positionFound": "Position trouvée — repère de livraison prêt.",
       "confirmPosition": "Confirmer cette position",
       "gpsDenied": "Position indisponible — déplacez la carte manuellement.",
+      "gpsDisabled": "GPS désactivé — activez la localisation puis réessayez.",
+      "gpsUnavailable": "Position indisponible — réessayez ou placez le repère sur la carte.",
       "invalid": "Repère invalide — replacez le pin sur la carte.",
       "noSavedAddress": "Aucune adresse enregistrée"
     },
@@ -274,6 +319,7 @@
       "payVerifying": "Vérification du paiement",
       "payStill": "Le paiement précédent est encore en cours — patientez avant de réessayer.",
       "payConfirmed": "Commande confirmée",
+      "payConfirmedMany": "Commandes confirmées",
       "payReference": "Référence : {ref}",
       "payFood": "Aliments",
       "payFee": "Livraison",
@@ -295,17 +341,22 @@
       "payFailed": "Paiement non confirmé",
       "payNoOrder": "Aucune commande n'a été créée.",
       "payCartKept": "Votre panier est sauvegardé.",
+      "addressInvalid": "Adresse de livraison invalide — vérifiez le repère.",
       "payRetry": "Réessayer",
       "payOther": "Choisir un autre moyen"
     },
     "orders": {
       "title": "Mes commandes",
+      "reference": "Commande {ref}",
       "empty": "Aucune commande pour l'instant.",
+      "signInTitle": "Connectez-vous pour voir vos commandes",
+      "signInHint": "Votre historique est lié à votre compte. La connexion se fait par email et mot de passe.",
       "activeCart": "Panier en cours",
       "cartItemOne": "1 article",
       "cartItemMany": "{count} articles",
       "editCart": "Modifier le panier",
       "payOrder": "Payer la commande · {total}",
+      "payFoodOnly": "Commander · {total}",
       "held": "Fonds détenus",
       "food": "Aliments",
       "fee": "Livraison",
@@ -327,6 +378,8 @@
         "preparing": "En préparation",
         "ready": "Prête — en attente d'un livreur",
         "rejected": "Refusée par le restaurant",
+        "refused": "Refusée par le restaurant",
+        "cancelled": "Annulée",
         "expired": "Annulée — le restaurant n'a pas répondu à temps",
         "assigned": "Livreur affecté",
         "picked_up": "Récupérée chez le restaurant",
@@ -366,6 +419,9 @@
       "promoTitle": "Code promo (optionnel)",
       "promoHint": "Ex. KIMCHI10",
       "ctaPlacePin": "Placez votre repère sur la carte",
+      "ctaAddress": "Renseignez votre adresse pour continuer",
+      "mapOptional": "Repère carte (facultatif) — l'adresse texte suffit",
+      "addressHint": "Numéro, rue, quartier…",
       "ctaContact": "Renseignez votre contact pour continuer",
       "ctaContinue": "Continuer vers le paiement",
       "retryCheck": "Réessayer la vérification"
@@ -419,6 +475,20 @@
         "missingFields": "Tous les champs sont requis.",
         "emailTaken": "Cette adresse e-mail est déjà utilisée."
       }
+    },
+    "overview": {
+      "title": "Vue densemble",
+      "restaurants": "Restaurants",
+      "menuItems": "Plats au menu",
+      "users": "Comptes",
+      "ordersByStatus": "Commandes par statut",
+      "deliveredRevenue": "Chiffre daffaires livré",
+      "refresh": "Actualiser",
+      "loading": "Chargement de la vue densemble…",
+      "error": "Impossible de charger la vue densemble — réessayez.",
+      "restaurantUpdated": "Restaurant mis à jour.",
+      "acceptingOrders": "Accepte les commandes",
+      "minOrderXof": "Commande minimale (FCFA)"
     }
   },
   "restaurant": {
@@ -644,6 +714,17 @@
         "description": "Votre restaurant ne peut pas recevoir de commandes sans plat au menu.",
         "action": "Ajouter vos plats"
       }
+    },
+    "space": {
+      "title": "Espace restaurant",
+      "orders": "Commandes à traiter",
+      "status": "Statut du restaurant",
+      "acceptingOrders": "Réception des commandes ouverte",
+      "acceptingOrdersOff": "Réception des commandes fermée",
+      "update": "Mettre à jour",
+      "updated": "Statut mis à jour.",
+      "error": "Impossible de charger lespace restaurant — réessayez.",
+      "transition": "Statut de commande mis à jour."
     }
   },
   "company": {
@@ -731,10 +812,15 @@
     "favoritesSubtitle": "Vos restaurants et plats préférés, prêts à commander.",
     "addFavorite": "Ajouter aux favoris",
     "removeFavorite": "Retirer des favoris",
+    "favoriteAuthRequired": "Connectez-vous pour enregistrer vos favoris sur ce téléphone.",
+    "favoriteInvalid": "Impossible d'enregistrer ce favori : identifiant invalide.",
+    "favoriteError": "Impossible d'enregistrer le favori — réessayez.",
+    "favoriteCacheError": "Impossible d'enregistrer le favori sur cet appareil.",
     "history": "Historique",
     "guest": "Créez un compte pour enregistrer vos favoris et votre historique.",
     "guestCta": "Créer mon compte",
     "phoneLabel": "Numéro vérifié",
+    "phoneUnverified": "Aucun numéro vérifié",
     "emptyFavorites": "Aucun favori pour l'instant.",
     "emptyFavoritesHint": "Touchez le cœur d'un restaurant ou d'un plat pour le retrouver ici.",
     "favoriteRestaurants": "Restaurants",
@@ -758,7 +844,19 @@
     "guestBannerHint": "Synchronisez favoris et commandes sur ce téléphone.",
     "reorder": "Commander à nouveau",
     "report": "Signaler un problème",
-    "rate": "Noter"
+    "rate": "Noter",
+    "addressesAdd": "Ajouter une adresse",
+    "addressesEdit": "Modifier ladresse",
+    "addressesLabel": "Libellé",
+    "addressesLine": "Repère / adresse",
+    "addressesZone": "Zone",
+    "addressesSave": "Enregistrer",
+    "addressesCancel": "Annuler",
+    "addressesDelete": "Supprimer",
+    "addressesSaved": "Adresse enregistrée.",
+    "addressesUpdated": "Adresse mise à jour.",
+    "addressesRemoved": "Adresse supprimée.",
+    "addressesError": "Impossible denregistrer cette adresse — réessayez."
   },
   "pro": {
     "landing": {

@@ -13,7 +13,9 @@ void main() {
     await I18n.load();
   });
 
-  testWidgets('carte OSM : attribution + tap positionne le pin', (tester) async {
+  testWidgets('carte OSM : attribution + tap positionne le pin', (
+    tester,
+  ) async {
     ZonePoint? pin;
     await tester.pumpWidget(
       MaterialApp(
@@ -21,10 +23,7 @@ void main() {
           body: SizedBox(
             width: 360,
             height: 300,
-            child: MapPinControl(
-              pin: pin,
-              onPin: (p) => pin = p,
-            ),
+            child: MapPinControl(pin: pin, onPin: (p) => pin = p),
           ),
         ),
       ),

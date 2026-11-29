@@ -1,35 +1,70 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../app/detail_pages.dart';
 import '../../app/item_routes.dart';
 import '../../app/navigation.dart';
+import '../../app/shell_cubit.dart';
 import '../../core/data/catalog.dart';
-import '../../core/models/models.dart';
 import '../../core/i18n/i18n.dart';
+import '../../features/catalog/presentation/bloc/catalog_bloc.dart';
+import '../../features/catalog/presentation/catalog_ui.dart';
 import '../../core/layout/kimchi_layout.dart';
-import '../../core/state/app_state.dart';
+import '../../core/models/models.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/kimchi_icons.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/empty_state.dart';
 import '../../widgets/favorite_button.dart';
 import '../../widgets/press_scale.dart';
-import '../restaurant/restaurant_screen.dart';
+import 'presentation/bloc/favorites_bloc.dart';
 
 /// Favoris — portage de `favoris/page.tsx` : restaurants et plats preferes.
-class FavoritesScreen extends StatelessWidget {
+class FavoritesScreen extends StatefulWidget {
   const FavoritesScreen({super.key});
 
   @override
+  State<FavoritesScreen> createState() => _FavoritesScreenState();
+}
+
+class _FavoritesScreenState extends State<FavoritesScreen> {
+  @override
+  void initState() {
+    super.initState();
+    context.read<FavoritesBloc>().add(const FavoritesStarted());
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final restaurants = Catalog.restaurants
-        .where((r) => state.isFavoriteRestaurant(r.id))
+    final state = context.watch<FavoritesBloc>().state;
+    final catalog = context.watch<CatalogBloc>().state;
+    // Les favoris connectés contiennent des ObjectId : on les résout contre
+    // le catalogue API, avec le catalogue de démo pour les favoris invités
+    // déjà stockés localement. Sans cela la liste restait vide en production.
+    final apiRestaurants = <String, RestaurantModel>{
+      for (final r in restaurantsToUi(
+        catalog.restaurants,
+        zones: catalog.zones,
+      ))
+        r.id: r,
+      for (final r in Catalog.restaurants) r.id: r,
+    };
+    final apiDishes = <String, MenuItemModel>{
+      for (final item in catalog.items.map(itemToUi)) item.id: item,
+      for (final item in Catalog.items) item.id: item,
+    };
+    final restaurants = state.restaurantIds
+        .map((id) => apiRestaurants[id])
+        .whereType<RestaurantModel>()
         .toList();
-    final dishes = Catalog.items
-        .where((i) => state.isFavoriteDish(i.id))
+    final dishes = state.dishIds
+        .map((id) => apiDishes[id])
+        .whereType<MenuItemModel>()
         .toList();
     final isEmpty = restaurants.isEmpty && dishes.isEmpty;
+    final loading =
+        state.status == FavoritesStatus.initial ||
+        state.status == FavoritesStatus.loading;
 
     // SafeArea haute : sans AppBar globale sur cet onglet, le contenu ne
     // doit pas remonter sous la barre d'etat du telephone.
@@ -57,65 +92,87 @@ class FavoritesScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 12, color: KimchiColors.inkSoft),
             ),
             const SizedBox(height: 20),
-            if (isEmpty)
-              EmptyState(
-                icon: LucideIcons.heart,
-                title: t('account.emptyFavorites'),
-                hint: t('account.emptyFavoritesHint'),
-                action: PressScale(
-                  onTap: () =>
-                      context.read<AppState>().goToTab(AppState.tabHome),
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: KimchiColors.primary,
-                      borderRadius: BorderRadius.circular(999),
-                      boxShadow: KimchiShadows.card,
-                    ),
-                    child: Text(
-                      t('account.emptyFavoritesCta'),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: KimchiColors.ivory,
-                      ),
-                    ),
-                  ),
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 64),
+                child: Center(
+                  child: CircularProgressIndicator(color: KimchiColors.primary),
+                ),
+              )
+            else if (state.failure != null && isEmpty)
+              _FavoritesError(
+                onRetry: () => context.read<FavoritesBloc>().add(
+                  const FavoritesRefreshed(),
                 ),
               )
             else ...[
-              if (restaurants.isNotEmpty) ...[
-                Text(
-                  '${t('account.favoriteRestaurants')} · ${restaurants.length}'
-                      .toUpperCase(),
-                  style: KimchiTheme.caption.copyWith(
-                    fontWeight: FontWeight.w600,
+              if (state.failure != null) ...[
+                _FavoritesError(
+                  onRetry: () => context.read<FavoritesBloc>().add(
+                    const FavoritesRefreshed(),
                   ),
                 ),
                 const SizedBox(height: 12),
-                for (final restaurant in restaurants)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _FavoriteRestaurantTile(restaurant: restaurant),
-                  ),
               ],
-              if (dishes.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '${t('account.favoriteDishes')} · ${dishes.length}'
-                      .toUpperCase(),
-                  style: KimchiTheme.caption.copyWith(
-                    fontWeight: FontWeight.w600,
+              if (isEmpty)
+                EmptyState(
+                  icon: LucideIcons.heart,
+                  title: t('account.emptyFavorites'),
+                  hint: t('account.emptyFavoritesHint'),
+                  action: PressScale(
+                    onTap: () => openTab(context, ShellCubit.tabHome),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: KimchiColors.primary,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: KimchiShadows.card,
+                      ),
+                      child: Text(
+                        t('account.emptyFavoritesCta'),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: KimchiColors.ivory,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                for (final dish in dishes)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _FavoriteDishTile(dish: dish),
+                )
+              else ...[
+                if (restaurants.isNotEmpty) ...[
+                  Text(
+                    '${t('account.favoriteRestaurants')} · ${restaurants.length}'
+                        .toUpperCase(),
+                    style: KimchiTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  const SizedBox(height: 12),
+                  for (final restaurant in restaurants)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _FavoriteRestaurantTile(restaurant: restaurant),
+                    ),
+                ],
+                if (dishes.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${t('account.favoriteDishes')} · ${dishes.length}'
+                        .toUpperCase(),
+                    style: KimchiTheme.caption.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final dish in dishes)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _FavoriteDishTile(dish: dish),
+                    ),
+                ],
               ],
             ],
           ],
@@ -145,10 +202,7 @@ class _FavoriteRestaurantTile extends StatelessWidget {
         children: [
           Expanded(
             child: PressScale(
-              onTap: () => pushInShell(
-                context,
-                RestaurantScreen(restaurantId: restaurant.id),
-              ),
+              onTap: () => pushInShell(context, restaurantPage(restaurant.id)),
               child: Row(
                 children: [
                   ClipRRect(
@@ -229,7 +283,11 @@ class _FavoriteDishTile extends StatelessWidget {
         children: [
           Expanded(
             child: PressScale(
-              onTap: () => openItemPage(context, dish.id),
+              onTap: () => openItemPage(
+                context,
+                dish.id,
+                restaurantId: dish.restaurantId,
+              ),
               child: Row(
                 children: [
                   ClipRRect(
@@ -287,6 +345,75 @@ class _FavoriteDishTile extends StatelessWidget {
             ),
           ),
           FavoriteButton(dishId: dish.id, variant: FavoriteVariant.ghost),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bandeau erreur + retry (F7) — même vocabulaire visuel que [EmptyState].
+class _FavoritesError extends StatelessWidget {
+  const _FavoritesError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: BoxDecoration(
+        color: KimchiColors.surface,
+        borderRadius: BorderRadius.circular(KimchiRadius.x3l),
+        border: Border.all(
+          color: KimchiColors.sandStrong,
+          width: 1.4,
+          style: BorderStyle.solid,
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: KimchiColors.sand,
+              borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+            ),
+            child: const Icon(
+              LucideIcons.alertCircle,
+              size: 28,
+              color: KimchiColors.primary,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            t('auth.errors.server'),
+            textAlign: TextAlign.center,
+            style: KimchiTheme.body.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          PressScale(
+            onTap: onRetry,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: KimchiColors.primary,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: KimchiShadows.card,
+              ),
+              child: Text(
+                t('auth.retry'),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: KimchiColors.ivory,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

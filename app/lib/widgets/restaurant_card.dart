@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../core/theme/kimchi_icons.dart';
 
+import '../app/detail_pages.dart';
+import '../app/navigation.dart';
 import '../core/i18n/i18n.dart';
 import '../core/models/models.dart';
 import '../core/theme/app_theme.dart';
 import '../core/utils/money.dart';
-import '../features/restaurant/restaurant_screen.dart';
 import 'empty_state.dart';
 import 'press_scale.dart';
 
@@ -36,13 +37,8 @@ class RestaurantCardView extends StatelessWidget {
 
   bool get _horizontal => layout == RestaurantCardLayout.horizontal;
 
-  void _open(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => RestaurantScreen(restaurantId: restaurant.id),
-      ),
-    );
-  }
+  void _open(BuildContext context) =>
+      pushInShell(context, restaurantPage(restaurant.id));
 
   @override
   Widget build(BuildContext context) {
@@ -108,7 +104,9 @@ class RestaurantCardView extends StatelessWidget {
                               restaurant.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: KimchiTheme.cardTitle.copyWith(fontSize: 15),
+                              style: KimchiTheme.cardTitle.copyWith(
+                                fontSize: 15,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -235,10 +233,7 @@ class OpenChip extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 5),
           Text(

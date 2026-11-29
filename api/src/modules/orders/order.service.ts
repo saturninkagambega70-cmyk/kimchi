@@ -8,16 +8,16 @@ import type { AccessTokenPayload } from "../auth/tokens.js";
 export interface OrderItemInput {
   menuItemId: string;
   qty: number;
-  note?: string;
+  note?: string | undefined;
 }
 
 export interface CreateOrderInput {
   restaurantId: string;
   items: OrderItemInput[];
   fulfillmentMode: "delivery" | "pickup";
-  address?: string;
-  contactName?: string;
-  contactPhone?: string;
+  address?: string | undefined;
+  contactName?: string | undefined;
+  contactPhone?: string | undefined;
   paymentMethod: "cash" | "mobile_money";
 }
 

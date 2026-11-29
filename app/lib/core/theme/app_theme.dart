@@ -26,6 +26,11 @@ abstract final class KimchiColors {
   static const openChipFg = Color(0xFF137333);
   static const closedChipBg = Color(0xFFFCE8E6);
   static const closedChipFg = Color(0xFFC5221F);
+
+  /// Point GPS « votre position » sur la carte : bleu, distinct du repère
+  /// de livraison rouge [primary]. Jeton unique, jamais de couleur en dur
+  /// dans les widgets.
+  static const gps = Color(0xFF1A73E8);
 }
 
 /// Rayons (globals.css `--radius-*`). sm 8 · md 12 · lg 16 · xl 20 · 2xl 24 · 3xl 28.

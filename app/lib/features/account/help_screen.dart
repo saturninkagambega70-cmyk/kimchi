@@ -38,7 +38,10 @@ class HelpScreen extends StatelessWidget {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),

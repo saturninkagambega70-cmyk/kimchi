@@ -3,13 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../core/theme/kimchi_icons.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/domain/phone.dart';
 import '../../core/i18n/i18n.dart';
-import '../../core/state/app_state.dart';
+import '../../app/shell_cubit.dart';
+import '../checkout/presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
+import '../../app/navigation.dart';
 
 /// Inscription compte inline (profil) — portage de `account-signup.tsx`.
 class AccountSignup extends StatefulWidget {
@@ -82,7 +84,9 @@ class _AccountSignupState extends State<AccountSignup> {
     setState(() => _verifying = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    context.read<AppState>().signIn(_e164 ?? '+22670000000');
+    // OTP de prototype : aucun compte réel n'est créé ici. On retient seulement
+    // le numéro comme contact de livraison (BR-09 : l'invité peut commander).
+    context.read<DeliveryCubit>().setContactPhone(_e164 ?? '+22670000000');
     setState(() {
       _verifying = false;
       _step = _SignupStep.done;
@@ -124,7 +128,9 @@ class _AccountSignupState extends State<AccountSignup> {
         decoration: BoxDecoration(
           color: KimchiColors.success.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-          border: Border.all(color: KimchiColors.success.withValues(alpha: 0.30)),
+          border: Border.all(
+            color: KimchiColors.success.withValues(alpha: 0.30),
+          ),
         ),
         child: Row(
           children: [
@@ -135,7 +141,11 @@ class _AccountSignupState extends State<AccountSignup> {
                 color: KimchiColors.success,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(LucideIcons.check, size: 20, color: KimchiColors.ivory),
+              child: const Icon(
+                LucideIcons.check,
+                size: 20,
+                color: KimchiColors.ivory,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -170,15 +180,21 @@ class _AccountSignupState extends State<AccountSignup> {
                   color: KimchiColors.sand,
                   borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                 ),
-                child: const Icon(LucideIcons.user,
-                    size: 24, color: KimchiColors.primary),
+                child: const Icon(
+                  LucideIcons.user,
+                  size: 24,
+                  color: KimchiColors.primary,
+                ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(t('account.guest'), style: KimchiTheme.h2.copyWith(fontSize: 18)),
+                    Text(
+                      t('account.guest'),
+                      style: KimchiTheme.h2.copyWith(fontSize: 18),
+                    ),
                     const SizedBox(height: 4),
                     Text(
                       t('client.onboarding.phone.body'),
@@ -252,11 +268,15 @@ class _AccountSignupState extends State<AccountSignup> {
                   ),
                   filled: true,
                   fillColor: KimchiColors.surface,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(KimchiRadius.lg),
-                    borderSide: const BorderSide(color: KimchiColors.sandStrong),
+                    borderSide: const BorderSide(
+                      color: KimchiColors.sandStrong,
+                    ),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(KimchiRadius.lg),
@@ -300,7 +320,7 @@ class _AccountSignupState extends State<AccountSignup> {
         ),
         const SizedBox(height: 8),
         PressScale(
-          onTap: () => context.read<AppState>().goToTab(AppState.tabHome),
+          onTap: () => openTab(context, ShellCubit.tabHome),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Text(
@@ -328,7 +348,9 @@ class _AccountSignupState extends State<AccountSignup> {
         ),
         const SizedBox(height: 2),
         Text(
-          t('client.onboarding.otp.body', {'phone': _e164 ?? _phoneController.text}),
+          t('client.onboarding.otp.body', {
+            'phone': _e164 ?? _phoneController.text,
+          }),
           style: const TextStyle(fontSize: 14, color: KimchiColors.inkSoft),
         ),
         const SizedBox(height: 16),
@@ -364,7 +386,9 @@ class _AccountSignupState extends State<AccountSignup> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-                        borderSide: const BorderSide(color: KimchiColors.primary),
+                        borderSide: const BorderSide(
+                          color: KimchiColors.primary,
+                        ),
                       ),
                     ),
                   ),
@@ -416,14 +440,19 @@ class _AccountSignupState extends State<AccountSignup> {
               onTap: _cooldown > 0 ? () {} : _sendCode,
               child: Text(
                 _cooldown > 0
-                    ? t('client.onboarding.otp.resendCooldown', {'s': _cooldown})
+                    ? t('client.onboarding.otp.resendCooldown', {
+                        's': _cooldown,
+                      })
                     : t('client.onboarding.otp.resend'),
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: _cooldown > 0 ? KimchiColors.inkSoft : KimchiColors.primary,
-                  decoration:
-                      _cooldown > 0 ? TextDecoration.none : TextDecoration.underline,
+                  color: _cooldown > 0
+                      ? KimchiColors.inkSoft
+                      : KimchiColors.primary,
+                  decoration: _cooldown > 0
+                      ? TextDecoration.none
+                      : TextDecoration.underline,
                 ),
               ),
             ),

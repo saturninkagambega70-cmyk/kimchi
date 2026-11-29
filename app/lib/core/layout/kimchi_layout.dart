@@ -91,8 +91,9 @@ class KimchiContentFrame extends StatelessWidget {
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints:
-              BoxConstraints(maxWidth: cap.isFinite ? cap : double.infinity),
+          constraints: BoxConstraints(
+            maxWidth: cap.isFinite ? cap : double.infinity,
+          ),
           child: child,
         ),
       ),
@@ -106,20 +107,20 @@ class KimchiScrollBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 
   @override
   ScrollPhysics getScrollPhysics(BuildContext context) {
     if (defaultTargetPlatform == TargetPlatform.iOS ||
         defaultTargetPlatform == TargetPlatform.macOS) {
       return const BouncingScrollPhysics(
-          parent: AlwaysScrollableScrollPhysics());
+        parent: AlwaysScrollableScrollPhysics(),
+      );
     }
-    return const ClampingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics());
+    return const ClampingScrollPhysics(parent: AlwaysScrollableScrollPhysics());
   }
 }

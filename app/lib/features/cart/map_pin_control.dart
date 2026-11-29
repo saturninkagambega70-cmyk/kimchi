@@ -16,18 +16,19 @@ import '../checkout/confirm/tile_config.dart';
 /// volontairement non pannable/zoomable pour preserver ce geste ; seul
 /// [TileConfig] connait l'URL du serveur de tuiles (jamais hardcodee ici).
 class MapPinControl extends StatefulWidget {
-  const MapPinControl({
-    super.key,
-    required this.pin,
-    required this.onPin,
-  });
+  const MapPinControl({super.key, required this.pin, required this.onPin});
 
   final ZonePoint? pin;
   final ValueChanged<ZonePoint> onPin;
 
   // Miroir de [kimchi_map.ouagaBounds] — gardé en littéraux car un accès
   // de champ de record n'est pas une expression const (source unique : kimchi_map).
-  static const bounds = (minLat: 12.25, maxLat: 12.45, minLng: -1.62, maxLng: -1.42);
+  static const bounds = (
+    minLat: 12.25,
+    maxLat: 12.45,
+    minLng: -1.62,
+    maxLng: -1.42,
+  );
 
   @override
   State<MapPinControl> createState() => _MapPinControlState();
@@ -37,9 +38,9 @@ class _MapPinControlState extends State<MapPinControl> {
   final _mapController = MapController();
 
   static LatLngBounds get _bounds => LatLngBounds(
-        LatLng(MapPinControl.bounds.minLat, MapPinControl.bounds.minLng),
-        LatLng(MapPinControl.bounds.maxLat, MapPinControl.bounds.maxLng),
-      );
+    LatLng(MapPinControl.bounds.minLat, MapPinControl.bounds.minLng),
+    LatLng(MapPinControl.bounds.maxLat, MapPinControl.bounds.maxLng),
+  );
 
   void _place(Offset local) {
     final latLng = _mapController.camera.screenOffsetToLatLng(local);

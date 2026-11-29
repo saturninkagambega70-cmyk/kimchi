@@ -1,20 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
-import 'app/client_shell.dart';
+import 'app/router.dart';
+import 'app/shell_cubit.dart';
 import 'core/i18n/i18n.dart';
 import 'core/layout/kimchi_layout.dart';
-import 'core/state/app_state.dart';
 import 'core/theme/app_theme.dart';
-import 'features/onboarding/onboarding_flow.dart';
+import 'features/account/presentation/bloc/account_bloc.dart';
+import 'features/auth/presentation/bloc/auth_bloc.dart';
+import 'features/auth/presentation/bloc/auth_event.dart';
+import 'features/auth/presentation/widgets/phone_verification_observer.dart';
+import 'features/account/presentation/bloc/account_event.dart';
+import 'features/cart/presentation/bloc/cart_cubit.dart';
+import 'features/catalog/presentation/bloc/catalog_bloc.dart';
+import 'features/catalog/presentation/bloc/catalog_event.dart';
+import 'features/checkout/presentation/bloc/delivery_cubit.dart';
+import 'features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'features/onboarding/presentation/bloc/onboarding_cubit.dart';
+import 'features/orders/presentation/bloc/checkout_bloc.dart';
+import 'features/restaurant/presentation/bloc/review_cubit.dart';
+import 'injection.dart';
 
-/// Kimchi — interface client mobile. Prototype Flutter tire de kimchi-client-web :
-/// meme DA (globals.css), meme UI/UX (ecran par ecran), meme i18n FR source.
+/// Kimchi — interface client mobile. Le rendu reste celui du prototype ;
+/// cette couche ne fait que brancher get_it, les blocs partagés et go_router.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Barre d'etat lisible sur fond ivoire : transparente, icones sombres.
-  // Ne touche pas a la DA applicative (style systeme uniquement).
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -23,58 +35,88 @@ Future<void> main() async {
     ),
   );
   await I18n.load();
-  final state = await AppState.create();
-  runApp(KimchiApp(state: state));
+  await configureDependencies();
+  final authBloc = sl<AuthBloc>();
+  final cartCubit = sl<CartCubit>();
+  final onboarding = sl<OnboardingCubit>();
+  final account = sl<AccountBloc>();
+  final favorites = sl<FavoritesBloc>();
+  await cartCubit.load();
+  await onboarding.load();
+  // Restoration en tâche de fond : le routeur ne bloque pas le démarrage.
+  authBloc.stream.listen((state) {
+    // Le profil et les favoris changent de backend selon la session : on
+    // recharge quand la restauration / la connexion / le logout aboutit.
+    if (state.isAuthenticated || state.isGuest) {
+      account.add(AccountStarted(user: state.user));
+      favorites.add(const FavoritesRefreshed());
+    }
+  });
+  authBloc.add(const AuthStarted());
+  account.add(AccountStarted(user: authBloc.state.user));
+  favorites.add(const FavoritesStarted());
+  runApp(
+    KimchiApp(
+      authBloc: authBloc,
+      cartCubit: cartCubit,
+      router: createAppRouter(authBloc: authBloc),
+    ),
+  );
 }
 
 class KimchiApp extends StatelessWidget {
-  const KimchiApp({super.key, required this.state});
+  const KimchiApp({
+    super.key,
+    required this.authBloc,
+    required this.cartCubit,
+    required this.router,
+  });
 
-  final AppState state;
+  final AuthBloc authBloc;
+  final CartCubit cartCubit;
+  final GoRouter router;
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: state,
-      child: MaterialApp(
-        title: 'Kimchi',
-        debugShowCheckedModeBanner: false,
-        theme: KimchiTheme.light(),
-        scrollBehavior: const KimchiScrollBehavior(),
-        builder: (context, child) {
-          // Text scale borne pour accessibilite sans casser les layouts.
-          final mq = MediaQuery.of(context);
-          final scale = mq.textScaler.clamp(
-            minScaleFactor: 0.85,
-            maxScaleFactor: 1.35,
-          );
-          return MediaQuery(
-            data: mq.copyWith(textScaler: scale),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
-        home: const _FrontDoor(),
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: authBloc),
+        BlocProvider.value(value: cartCubit),
+        BlocProvider.value(value: sl<ShellCubit>()),
+        BlocProvider.value(value: sl<OnboardingCubit>()),
+        BlocProvider.value(value: sl<DeliveryCubit>()),
+        BlocProvider.value(value: sl<FavoritesBloc>()),
+        BlocProvider.value(value: sl<AccountBloc>()),
+        BlocProvider.value(value: sl<ReviewCubit>()),
+        // CatalogBloc vit au-dessus du routeur : il est partagé par les cinq
+        // onglets et par les routes takeover (InfoStep), sans être recréé à
+        // chaque changement d'onglet. La zone est lue une seule fois ici.
+        BlocProvider<CatalogBloc>(
+          create: (_) => sl<CatalogBloc>()
+            ..add(CatalogStarted(zoneId: sl<OnboardingCubit>().state.zoneId)),
+        ),
+        BlocProvider<CheckoutBloc>(create: (_) => sl<CheckoutBloc>()),
+      ],
+      child: PhoneVerificationObserver(
+        child: MaterialApp.router(
+          title: 'Kimchi',
+          debugShowCheckedModeBanner: false,
+          theme: KimchiTheme.light(),
+          scrollBehavior: const KimchiScrollBehavior(),
+          routerConfig: router,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            final scale = mq.textScaler.clamp(
+              minScaleFactor: 0.85,
+              maxScaleFactor: 1.35,
+            );
+            return MediaQuery(
+              data: mq.copyWith(textScaler: scale),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
+        ),
       ),
-    );
-  }
-}
-
-/// Porte d'entree web (`app/page.tsx`) : onboarding invite vu une fois, puis le
-/// shell. Une session existante irait droit au shell.
-class _FrontDoor extends StatelessWidget {
-  const _FrontDoor();
-
-  @override
-  Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 400),
-      child: state.onboarded
-          ? const ClientShell(key: ValueKey('shell'))
-          : const MaxWidth430(
-              key: ValueKey('onboarding'),
-              child: OnboardingFlow(),
-            ),
     );
   }
 }

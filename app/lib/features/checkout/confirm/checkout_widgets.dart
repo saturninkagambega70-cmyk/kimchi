@@ -135,7 +135,10 @@ class FulfillmentChoiceCard extends StatelessWidget {
               Text(
                 subtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: KimchiColors.inkSoft),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: KimchiColors.inkSoft,
+                ),
               ),
             ],
           ),
@@ -292,11 +295,11 @@ class DeliveryAlertBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final (warn, message) = switch (result) {
       DeliveryBlocked(:final reason) => (
-          true,
-          reason == 'out-of-zone'
-              ? t('client.location.outOfZone')
-              : t('client.location.tooFar'),
-        ),
+        true,
+        reason == 'out-of-zone'
+            ? t('client.location.outOfZone')
+            : t('client.location.tooFar'),
+      ),
       DeliveryPickupOnly() => (false, t('client.location.pickupOnly')),
       DeliveryDeliverable() => (false, ''),
     };
@@ -403,9 +406,7 @@ class ExpandableField extends StatelessWidget {
                     ),
                   ),
                   Icon(
-                    expanded
-                        ? LucideIcons.chevronUp
-                        : LucideIcons.chevronDown,
+                    expanded ? LucideIcons.chevronUp : LucideIcons.chevronDown,
                     size: 18,
                     color: KimchiColors.primary,
                   ),
@@ -578,16 +579,16 @@ class DeliveryAddressCard extends StatelessWidget {
   }
 }
 
-/// Etat CTA de l'etape Infos (multi-restos) — priorite : pin (si au moins
-/// un groupe livré) -> contact. La validité fine de chaque groupe (min,
-/// livrabilité) est contrôlée dans `_continue` (bannières à l'appui).
+/// Etat CTA de l'etape Infos (multi-restos) — priorite : adresse texte (si au
+/// moins un groupe livré) -> contact. Le pin carte est optionnel. La validité
+/// fine de chaque groupe (min, livrabilité) est contrôlée dans `_continue`.
 ({String label, bool enabled}) infoCtaState({
-  required bool needsPin,
-  required bool hasPin,
+  required bool needsAddress,
+  required bool hasAddress,
   required bool contactValid,
 }) {
-  if (needsPin && !hasPin) {
-    return (label: t('client.confirm.ctaPlacePin'), enabled: false);
+  if (needsAddress && !hasAddress) {
+    return (label: t('client.confirm.ctaAddress'), enabled: false);
   }
   if (!contactValid) {
     return (label: t('client.confirm.ctaContact'), enabled: false);

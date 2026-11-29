@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../core/data/catalog.dart';
+import '../catalog/presentation/catalog_ui.dart';
+import 'presentation/bloc/restaurant_bloc.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
+import '../../app/navigation.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import 'presentation/bloc/review_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/money.dart';
 import '../../widgets/category_icon.dart';
 import '../../widgets/dish_list_item.dart';
 import '../../widgets/empty_state.dart';
+import '../../widgets/favorite_button.dart';
 import '../../widgets/press_scale.dart';
 
 /// Fiche restaurant — portage de `restaurants/[id]/page.tsx` + `menu-tabs.tsx` :
@@ -28,17 +32,8 @@ class RestaurantScreen extends StatefulWidget {
 }
 
 class _RestaurantScreenState extends State<RestaurantScreen> {
-  String? _activeCategoryId;
   String _searchQuery = '';
   final _searchController = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _activeCategoryId = Catalog.categoriesOf(
-      widget.restaurantId,
-    ).firstOrNull?.id;
-  }
 
   @override
   void dispose() {
@@ -48,21 +43,44 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final restaurant = Catalog.restaurantById(widget.restaurantId);
-    if (restaurant == null) {
+    final blocState = context.watch<RestaurantBloc>().state;
+    if (blocState.status == RestaurantStatus.loading ||
+        blocState.status == RestaurantStatus.initial) {
+      return const Scaffold(
+        backgroundColor: KimchiColors.ivory,
+        body: Center(
+          child: CircularProgressIndicator(color: KimchiColors.primary),
+        ),
+      );
+    }
+    if (blocState.status == RestaurantStatus.failure ||
+        blocState.detail == null) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
         body: Center(
           child: EmptyState(
             icon: LucideIcons.store,
             title: t('client.detail.notFound'),
+            action: TextButton(
+              onPressed: () =>
+                  context.read<RestaurantBloc>().add(RestaurantRefreshed()),
+              child: Text(
+                t('auth.retry'),
+                style: const TextStyle(
+                  color: KimchiColors.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ),
       );
     }
 
-    final state = context.watch<AppState>();
-    final covered = restaurant.zoneId == state.zoneId;
+    final detail = blocState.detail!;
+    final restaurant = restaurantToUi(detail.restaurant);
+    final zoneId = currentZoneId();
+    final covered = restaurant.zoneId == zoneId;
     if (!covered) {
       return Scaffold(
         backgroundColor: KimchiColors.ivory,
@@ -75,10 +93,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
       );
     }
 
-    final categories = Catalog.categoriesOf(restaurant.id);
-    final items = Catalog.itemsOfRestaurant(restaurant.id);
-    final openNow = restaurant.openNow(DateTime.now());
-    final zoneName = t('client.zones.${state.zoneId}');
+    final categories = detail.categories.map(categoryToUi).toList();
+    final items = detail.items.map(itemToUi).toList();
+    // `openNow` est calculé par l'API — aucun statut inventé côté app.
+    final openNow = detail.restaurant.openNow;
+    final zoneName = t('client.zones.$zoneId');
+    final activeCategory =
+        blocState.activeCategoryId ?? categories.firstOrNull?.id;
 
     return Scaffold(
       backgroundColor: KimchiColors.ivory,
@@ -120,6 +141,16 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                   left: 16,
                   child: _GlassBackButton(
                     onTap: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
+                // Favori restaurant : l'ObjectId de la fiche API est envoyé
+                // à POST /favorites (jamais un id du catalogue de démo).
+                Positioned(
+                  top: 16,
+                  right: 16,
+                  child: FavoriteButton(
+                    restaurantId: detail.restaurant.id,
+                    variant: FavoriteVariant.filled,
                   ),
                 ),
               ],
@@ -215,11 +246,13 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                     _MenuTabs(
                       categories: categories,
                       items: items,
-                      activeCategoryId: _activeCategoryId,
+                      restaurantId: detail.restaurant.id,
+                      activeCategoryId: activeCategory,
                       searchQuery: _searchQuery,
                       searchController: _searchController,
-                      onSelectCategory: (id) =>
-                          setState(() => _activeCategoryId = id),
+                      onSelectCategory: (id) => context
+                          .read<RestaurantBloc>()
+                          .add(MenuCategorySelected(id)),
                       onSearchChanged: (q) => setState(() => _searchQuery = q),
                     ),
                 ],
@@ -315,11 +348,15 @@ class _RateSheetState extends State<_RateSheet> {
           ),
           PressScale(
             onTap: () {
-              context.read<AppState>().rateRestaurant(
-                    widget.restaurantId,
-                    stars: _stars,
-                    comment: _controller.text,
-                  );
+              final user = context.read<AuthBloc>().state.user;
+              if (user != null) {
+                context.read<ReviewCubit>().rate(
+                  widget.restaurantId,
+                  accountKey: user.id,
+                  stars: _stars,
+                  comment: _controller.text,
+                );
+              }
               Navigator.of(context).maybePop();
             },
             child: Container(
@@ -366,8 +403,11 @@ class _PhoneSection extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              const Icon(LucideIcons.phone,
-                  size: 18, color: KimchiColors.primary),
+              const Icon(
+                LucideIcons.phone,
+                size: 18,
+                color: KimchiColors.primary,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -392,8 +432,11 @@ class _PhoneSection extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(LucideIcons.chevronRight,
-                  size: 20, color: KimchiColors.inkSoft),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: 20,
+                color: KimchiColors.inkSoft,
+              ),
             ],
           ),
         ),
@@ -421,7 +464,11 @@ class _GlassBackButton extends StatelessWidget {
           border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
           boxShadow: KimchiShadows.card,
         ),
-        child: const Icon(LucideIcons.chevronLeft, size: 22, color: KimchiColors.ink),
+        child: const Icon(
+          LucideIcons.chevronLeft,
+          size: 22,
+          color: KimchiColors.ink,
+        ),
       ),
     );
   }
@@ -481,7 +528,11 @@ class _PartnerChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.badgeCheck, size: 14, color: KimchiColors.primary),
+          const Icon(
+            LucideIcons.badgeCheck,
+            size: 14,
+            color: KimchiColors.primary,
+          ),
           const SizedBox(width: 4),
           Text(
             t('client.card.partenaire'),
@@ -517,8 +568,7 @@ class _InfoBandState extends State<_InfoBand> {
   bool _reviewsOpen = false;
 
   void _openRateSheet() {
-    final state = context.read<AppState>();
-    if (state.isGuest) return;
+    if (context.read<AuthBloc>().state.isGuest) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -532,10 +582,11 @@ class _InfoBandState extends State<_InfoBand> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
+    final isGuest = context.watch<AuthBloc>().state.isGuest;
+    final reviewsState = context.watch<ReviewCubit>().state;
     final restaurant = widget.restaurant;
-    final reviews = state.reviewsOf(restaurant.id);
-    final avg = state.averageStars(restaurant.id);
+    final reviews = reviewsState.reviewsOf(restaurant.id);
+    final avg = reviewsState.averageStars(restaurant.id);
     final avisValue = avg == null
         ? '—'
         : '${avg.toStringAsFixed(1).replaceAll('.', ',')} · ${reviews.length}';
@@ -591,7 +642,8 @@ class _InfoBandState extends State<_InfoBand> {
                   label: t('client.detail.reviewsSection'),
                   value: avisValue,
                   onTap: () => setState(() => _reviewsOpen = !_reviewsOpen),
-                ),              ],
+                ),
+              ],
             ),
           ),
           if (_reviewsOpen) ...[
@@ -648,7 +700,7 @@ class _InfoBandState extends State<_InfoBand> {
                         ),
                       ),
                   const SizedBox(height: 4),
-                  if (state.isGuest)
+                  if (isGuest)
                     Text(
                       t('client.detail.signInToRate'),
                       style: const TextStyle(
@@ -704,52 +756,50 @@ class _InfoCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? const Border(left: BorderSide(color: KimchiColors.sandStrong))
-              : null,
-        ),
-        child: Column(
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: KimchiColors.primary),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: KimchiColors.inkSoft,
-                    ),
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? const Border(left: BorderSide(color: KimchiColors.sandStrong))
+            : null,
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: KimchiColors.primary),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: KimchiColors.inkSoft,
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.bold,
-                color: KimchiColors.ink,
               ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: KimchiColors.ink,
             ),
-          ],
-        ),
-      );
+          ),
+        ],
+      ),
+    );
     final onTap = this.onTap;
     return Expanded(
-      child: onTap == null
-          ? content
-          : PressScale(onTap: onTap, child: content),
+      child: onTap == null ? content : PressScale(onTap: onTap, child: content),
     );
   }
 }
@@ -760,6 +810,7 @@ class _MenuTabs extends StatelessWidget {
   const _MenuTabs({
     required this.categories,
     required this.items,
+    required this.restaurantId,
     required this.activeCategoryId,
     required this.searchQuery,
     required this.searchController,
@@ -769,6 +820,7 @@ class _MenuTabs extends StatelessWidget {
 
   final List<MenuCategoryModel> categories;
   final List<MenuItemModel> items;
+  final String restaurantId;
   final String? activeCategoryId;
   final String searchQuery;
   final TextEditingController searchController;
@@ -870,7 +922,12 @@ class _MenuTabs extends StatelessWidget {
         const SizedBox(height: 12),
 
         // Cartes plats.
-        for (final item in shown) DishListItem(item: item, fromRestaurant: true),
+        for (final item in shown)
+          DishListItem(
+            item: item,
+            restaurantId: restaurantId,
+            fromRestaurant: true,
+          ),
 
         if (shown.isEmpty)
           Padding(
@@ -951,7 +1008,9 @@ class _CategoryPill extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
               decoration: BoxDecoration(
-                color: selected ? KimchiColors.primary : KimchiColors.sandStrong,
+                color: selected
+                    ? KimchiColors.primary
+                    : KimchiColors.sandStrong,
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
@@ -969,4 +1028,3 @@ class _CategoryPill extends StatelessWidget {
     );
   }
 }
-

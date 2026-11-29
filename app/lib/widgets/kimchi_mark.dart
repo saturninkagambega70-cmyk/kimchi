@@ -12,10 +12,7 @@ class KimchiMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size.square(size),
-      painter: _KimchiMarkPainter(),
-    );
+    return CustomPaint(size: Size.square(size), painter: _KimchiMarkPainter());
   }
 }
 
@@ -66,7 +63,10 @@ class _KimchiMarkPainter extends CustomPainter {
     // Tuile arrondie (rx 14).
     final tile = Paint()..color = KimchiColors.primary;
     canvas.drawRRect(
-      RRect.fromRectAndRadius(const Rect.fromLTWH(0, 0, 48, 48), const Radius.circular(14)),
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(0, 0, 48, 48),
+        const Radius.circular(14),
+      ),
       tile,
     );
 
@@ -94,10 +94,7 @@ class _KimchiMarkPainter extends CustomPainter {
       ..lineTo(22.4, 33.9)
       ..relativeCubicTo(-6, -0.8, -10.4, -5.8, -10.4, -11.9)
       ..close();
-    canvas.drawPath(
-      bowl,
-      Paint()..color = KimchiColors.ivory,
-    );
+    canvas.drawPath(bowl, Paint()..color = KimchiColors.ivory);
 
     // Louche d'accent (F4A340).
     final scoop = Path()

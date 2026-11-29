@@ -1,13 +1,19 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../core/domain/delivery.dart';
 import '../core/i18n/i18n.dart';
 import '../core/layout/kimchi_layout.dart';
-import '../core/state/app_state.dart';
+import 'shell_cubit.dart';
+import '../features/cart/presentation/bloc/cart_cubit.dart';
+import '../features/checkout/presentation/bloc/delivery_cubit.dart';
+import '../injection.dart';
+import '../features/onboarding/data/onboarding_storage.dart';
+import '../features/onboarding/presentation/bloc/onboarding_cubit.dart';
 import '../core/theme/app_theme.dart';
 import '../features/cart/cart_floater.dart';
 import '../features/checkout/confirm/address_map_screen.dart';
@@ -23,7 +29,12 @@ import 'navigation.dart';
 /// - compact / medium : header + contenu + dock bas
 /// - expanded : rail lateral + contenu centre (desktop / web large)
 class ClientShell extends StatefulWidget {
-  const ClientShell({super.key});
+  const ClientShell({super.key, this.shell});
+
+  /// Fourni par `StatefulShellRoute.indexedStack`. Quand il est absent
+  /// (tests de layout historiques), le shell retombe sur `ShellCubit` — le
+  /// rendu et les 5 onglets restent identiques.
+  final StatefulNavigationShell? shell;
 
   @override
   State<ClientShell> createState() => _ClientShellState();
@@ -53,21 +64,50 @@ class _ClientShellState extends State<ClientShell> {
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final tab = state.shellTab;
+    final shellState = context.watch<ShellCubit>();
+    final cartState = context.watch<CartCubit>().state;
+    final shell = widget.shell;
+    final tab = shell?.currentIndex ?? shellState.state;
+    final zoneId = sl.isRegistered<OnboardingCubit>()
+        ? sl<OnboardingCubit>().state.zoneId
+        : OnboardingStorage.defaultZoneId;
     final useRail = KimchiLayout.useNavigationRail(context);
+    if (shell != null && shellState.state != tab) {
+      // L'onglet affiché vient du routeur ; le Cubit sert seulement aux
+      // redirections d'URL courtes et aux tests sans routeur.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) shellState.goToTab(tab);
+      });
+    }
+    void selectTab(int index) {
+      if (shell != null) {
+        shell.goBranch(index, initialLocation: index == shell.currentIndex);
+        shellState.goToTab(index);
+      } else {
+        shellState.goToTab(index);
+      }
+    }
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
+        if (shell != null) {
+          final nav = shell.shellRouteContext.navigatorKey.currentState;
+          if (nav != null && nav.canPop()) {
+            nav.pop();
+            return;
+          }
+          if (tab != 0) selectTab(0);
+          return;
+        }
         final nav = _navKeys[tab].currentState;
         if (nav != null && nav.canPop()) {
           nav.pop();
           return;
         }
-        if (tab != AppState.tabHome) {
-          state.goToTab(AppState.tabHome);
+        if (tab != ShellCubit.tabHome) {
+          shellState.goToTab(ShellCubit.tabHome);
         }
       },
       child: Scaffold(
@@ -75,21 +115,23 @@ class _ClientShellState extends State<ClientShell> {
         body: useRail
             ? _WideShell(
                 tab: tab,
-                cartCount: state.cartCount,
-                zoneId: state.zoneId,
+                cartCount: cartState.itemCount,
+                zoneId: zoneId,
                 showFloater:
-                    state.cartCount > 0 && tab != AppState.tabOrders,
+                    cartState.itemCount > 0 && tab != ShellCubit.tabOrders,
                 navKeys: _navKeys,
-                onSelect: state.goToTab,
+                branchView: shell,
+                onSelect: selectTab,
               )
             : _CompactShell(
                 tab: tab,
-                cartCount: state.cartCount,
-                zoneId: state.zoneId,
+                cartCount: cartState.itemCount,
+                zoneId: zoneId,
                 showFloater:
-                    state.cartCount > 0 && tab != AppState.tabOrders,
+                    cartState.itemCount > 0 && tab != ShellCubit.tabOrders,
                 navKeys: _navKeys,
-                onSelect: state.goToTab,
+                branchView: shell,
+                onSelect: selectTab,
               ),
       ),
     );
@@ -104,6 +146,7 @@ class _CompactShell extends StatelessWidget {
     required this.showFloater,
     required this.navKeys,
     required this.onSelect,
+    this.branchView,
   });
 
   final int tab;
@@ -112,6 +155,7 @@ class _CompactShell extends StatelessWidget {
   final bool showFloater;
   final List<GlobalKey<NavigatorState>> navKeys;
   final void Function(int) onSelect;
+  final Widget? branchView;
 
   @override
   Widget build(BuildContext context) {
@@ -119,21 +163,22 @@ class _CompactShell extends StatelessWidget {
       backgroundColor: KimchiColors.backgroundWarm,
       child: Scaffold(
         backgroundColor: KimchiColors.backgroundWarm,
-        appBar: tab == AppState.tabHome
-            ? HomeHeader(zoneId: zoneId)
-            : null,
+        appBar: tab == ShellCubit.tabHome ? HomeHeader(zoneId: zoneId) : null,
         body: Stack(
           children: [
-            IndexedStack(
-              index: tab,
-              children: [
-                for (var i = 0; i < _ClientShellState._tabHomes.length; i++)
-                  _TabNavigator(
-                    navigatorKey: navKeys[i],
-                    home: _ClientShellState._tabHomes[i],
-                  ),
-              ],
-            ),
+            if (branchView != null)
+              Positioned.fill(child: branchView!)
+            else
+              IndexedStack(
+                index: tab,
+                children: [
+                  for (var i = 0; i < _ClientShellState._tabHomes.length; i++)
+                    _TabNavigator(
+                      navigatorKey: navKeys[i],
+                      home: _ClientShellState._tabHomes[i],
+                    ),
+                ],
+              ),
             if (showFloater)
               const Positioned(
                 bottom: 16,
@@ -175,11 +220,11 @@ class _CompactShell extends StatelessWidget {
                   for (var i = 0; i < _ClientShellState._tabMeta.length; i++)
                     BottomNavigationBarItem(
                       icon: _NavBadge(
-                        count: i == AppState.tabOrders ? cartCount : 0,
+                        count: i == ShellCubit.tabOrders ? cartCount : 0,
                         child: Icon(_ClientShellState._tabMeta[i].$1),
                       ),
                       activeIcon: _NavBadge(
-                        count: i == AppState.tabOrders ? cartCount : 0,
+                        count: i == ShellCubit.tabOrders ? cartCount : 0,
                         child: Icon(_ClientShellState._tabMeta[i].$2),
                       ),
                       label: t(_ClientShellState._tabMeta[i].$3),
@@ -202,6 +247,7 @@ class _WideShell extends StatelessWidget {
     required this.showFloater,
     required this.navKeys,
     required this.onSelect,
+    this.branchView,
   });
 
   final int tab;
@@ -210,6 +256,7 @@ class _WideShell extends StatelessWidget {
   final bool showFloater;
   final List<GlobalKey<NavigatorState>> navKeys;
   final void Function(int) onSelect;
+  final Widget? branchView;
 
   @override
   Widget build(BuildContext context) {
@@ -230,25 +277,28 @@ class _WideShell extends StatelessWidget {
                 backgroundColor: KimchiColors.backgroundWarm,
                 child: Scaffold(
                   backgroundColor: KimchiColors.backgroundWarm,
-                  appBar: tab == AppState.tabHome
+                  appBar: tab == ShellCubit.tabHome
                       ? HomeHeader(zoneId: zoneId)
                       : null,
                   body: Stack(
                     children: [
-                      IndexedStack(
-                        index: tab,
-                        children: [
-                          for (
-                            var i = 0;
-                            i < _ClientShellState._tabHomes.length;
-                            i++
-                          )
-                            _TabNavigator(
-                              navigatorKey: navKeys[i],
-                              home: _ClientShellState._tabHomes[i],
-                            ),
-                        ],
-                      ),
+                      if (branchView != null)
+                        Positioned.fill(child: branchView!)
+                      else
+                        IndexedStack(
+                          index: tab,
+                          children: [
+                            for (
+                              var i = 0;
+                              i < _ClientShellState._tabHomes.length;
+                              i++
+                            )
+                              _TabNavigator(
+                                navigatorKey: navKeys[i],
+                                home: _ClientShellState._tabHomes[i],
+                              ),
+                          ],
+                        ),
                       if (showFloater)
                         const Positioned(
                           left: 24,
@@ -286,7 +336,9 @@ class _SideRail extends StatelessWidget {
     return Material(
       color: KimchiColors.deep,
       child: SizedBox(
-        width: extended ? KimchiLayout.railExtendedWidth : KimchiLayout.railWidth,
+        width: extended
+            ? KimchiLayout.railExtendedWidth
+            : KimchiLayout.railWidth,
         child: Column(
           children: [
             const SizedBox(height: 20),
@@ -325,7 +377,7 @@ class _SideRail extends StatelessWidget {
                 labelKey: _ClientShellState._tabMeta[i].$3,
                 selected: tab == i,
                 extended: extended,
-                badgeCount: i == AppState.tabOrders ? cartCount : 0,
+                badgeCount: i == ShellCubit.tabOrders ? cartCount : 0,
                 onTap: () => onSelect(i),
               ),
             const Spacer(),
@@ -456,7 +508,10 @@ class MaxWidth430 extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return KimchiContentFrame(backgroundColor: KimchiColors.backgroundWarm, child: child);
+    return KimchiContentFrame(
+      backgroundColor: KimchiColors.backgroundWarm,
+      child: child,
+    );
   }
 }
 
@@ -489,20 +544,22 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
   final String zoneId;
 
   Future<void> _openMap(BuildContext context) async {
-    final state = context.read<AppState>();
+    final delivery = context.read<DeliveryCubit>();
+    final cart = context.read<CartCubit>();
     final result = await pushTakeover<(ZonePoint, String)>(
       context,
       AddressMapScreen(
-        initialPin: state.deliveryPin,
-        landmark: state.deliveryLandmark,
+        initialPin: delivery.state.pin,
+        landmark: delivery.state.landmark,
       ),
     );
     if (result != null && context.mounted) {
-      context.read<AppState>().confirmDeliveryLocation(
-            lat: result.$1.lat,
-            lng: result.$1.lng,
-            landmark: result.$2,
-          );
+      delivery.confirmDeliveryLocation(
+        lat: result.$1.lat,
+        lng: result.$1.lng,
+        landmark: result.$2,
+        restaurantIds: cart.state.restaurantIds,
+      );
     }
   }
 
@@ -517,10 +574,7 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
         borderRadius: const BorderRadius.vertical(
           bottom: Radius.circular(KimchiRadius.x2l),
         ),
-        border: Border.all(
-          color: KimchiColors.sandStrong,
-          width: 1.2,
-        ),
+        border: Border.all(color: KimchiColors.sandStrong, width: 1.2),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF24121F).withValues(alpha: 0.08),
@@ -566,7 +620,9 @@ class HomeHeader extends StatelessWidget implements PreferredSizeWidget {
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF24121F).withValues(alpha: 0.05),
+                              color: const Color(
+                                0xFF24121F,
+                              ).withValues(alpha: 0.05),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),

@@ -2,7 +2,7 @@ import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { loginSchema, refreshSchema, registerSchema } from "./auth.dto.js";
 import { login, logout, refresh, register } from "./auth.service.js";
-import { validate } from "../../middleware/validate.js";
+import { bodySchema, validate } from "../../middleware/validate.js";
 
 export const authRouter = Router();
 
@@ -14,7 +14,7 @@ const authLimiter = rateLimit({
   message: { error: { code: "rate_limited", message: "Trop de tentatives, réessayez plus tard" } },
 });
 
-authRouter.post("/register", authLimiter, validate(registerSchema), async (req, res, next) => {
+authRouter.post("/register", authLimiter, validate(bodySchema(registerSchema)), async (req, res, next) => {
   try {
     const result = await register(req.body, req.headers["user-agent"]);
     res.status(201).json(result);
@@ -23,7 +23,7 @@ authRouter.post("/register", authLimiter, validate(registerSchema), async (req, 
   }
 });
 
-authRouter.post("/login", authLimiter, validate(loginSchema), async (req, res, next) => {
+authRouter.post("/login", authLimiter, validate(bodySchema(loginSchema)), async (req, res, next) => {
   try {
     const result = await login(req.body, req.headers["user-agent"]);
     res.json(result);
@@ -32,7 +32,7 @@ authRouter.post("/login", authLimiter, validate(loginSchema), async (req, res, n
   }
 });
 
-authRouter.post("/refresh", validate(refreshSchema), async (req, res, next) => {
+authRouter.post("/refresh", validate(bodySchema(refreshSchema)), async (req, res, next) => {
   try {
     const result = await refresh(req.body.refreshToken);
     res.json(result);
@@ -41,7 +41,7 @@ authRouter.post("/refresh", validate(refreshSchema), async (req, res, next) => {
   }
 });
 
-authRouter.post("/logout", validate(refreshSchema), async (req, res, next) => {
+authRouter.post("/logout", validate(bodySchema(refreshSchema)), async (req, res, next) => {
   try {
     await logout(req.body.refreshToken);
     res.status(204).end();

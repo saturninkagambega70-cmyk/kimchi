@@ -13,7 +13,9 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src test",
+    "pretest": "node scripts/ensure-mongo-libs.mjs",
     "test": "vitest run",
+    "setup:mongo-libs": "node scripts/ensure-mongo-libs.mjs",
     "seed": "tsx src/seed.ts"
   },
   "dependencies": {
@@ -37,5 +39,8 @@
     "tsx": "^4.20.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "mongodb-memory-server@10.4.3": true
   }
 }

@@ -8,6 +8,8 @@ abstract final class Catalog {
     ClientZone(id: 'ouaga-2000', lat: 12.3651, lng: -1.5419),
     ClientZone(id: 'centre-ville', lat: 12.3686, lng: -1.5197),
     ClientZone(id: 'gounghin', lat: 12.3499, lng: -1.5310),
+    // 4e zone couverte : le rayon et la bbox vivent dans `core/map/kimchi_map`.
+    ClientZone(id: 'koudougou', lat: 12.2526, lng: -2.3627),
   ];
 
   static const restaurants = [

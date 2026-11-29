@@ -28,8 +28,10 @@ const searchBrowseChips = [
 ];
 
 bool _hasWord(String text, String word) {
-  return RegExp('(?:^|[^\\p{L}])$word(?:s)?(?=\$|[^\\p{L}])', unicode: true)
-      .hasMatch(text);
+  return RegExp(
+    '(?:^|[^\\p{L}])$word(?:s)?(?=\$|[^\\p{L}])',
+    unicode: true,
+  ).hasMatch(text);
 }
 
 String classifyMenuSubCategory(
@@ -39,12 +41,14 @@ String classifyMenuSubCategory(
 ) {
   final lower = '${name.toLowerCase()} ${description.toLowerCase()}';
   final catLower = categoryName.toLowerCase();
-  final isSoda = _hasWord(lower, 'soda') ||
+  final isSoda =
+      _hasWord(lower, 'soda') ||
       _hasWord(lower, 'cola') ||
       _hasWord(lower, 'fanta') ||
       _hasWord(lower, 'coca') ||
       _hasWord(lower, 'eau');
-  final isJuice = _hasWord(lower, 'jus') ||
+  final isJuice =
+      _hasWord(lower, 'jus') ||
       lower.contains('bissap') ||
       lower.contains('gingembre');
 
@@ -73,22 +77,28 @@ String classifyMenuSubCategory(
   if (lower.contains('burger') || lower.contains('sandwich')) {
     return 'Burgers & Sandwich';
   }
-  if (lower.contains('pizza') || lower.contains('pâte') || lower.contains('pate')) {
+  if (lower.contains('pizza') ||
+      lower.contains('pâte') ||
+      lower.contains('pate')) {
     return 'Pizza & Pâtes';
   }
+  // Le nom fait foi : une catégorie « Grillades » contient aussi du tô.
+  // Seules les mentions explicites de grillade classent ici.
   if (lower.contains('brochette') ||
-      catLower.contains('grill') ||
+      lower.contains('grill') ||
       lower.contains('brais')) {
     return 'Grillades';
   }
   if (lower.contains('soupe')) return 'Soupes';
-  if (lower.contains('salade') || lower.contains('végé') || lower.contains('vege')) {
-    return 'Salades & Végétarien';
-  }
-  if (lower.contains('frite') ||
-      lower.contains('alloco') ||
+  if (lower.contains('alloco') ||
+      lower.contains('frite') ||
       lower.contains('accompagnement')) {
     return 'Fritures & Accompagnements';
+  }
+  if (lower.contains('salade') ||
+      lower.contains('végé') ||
+      lower.contains('vege')) {
+    return 'Salades & Végétarien';
   }
   if (catLower.contains('plat') ||
       lower.contains('tô') ||
@@ -140,8 +150,9 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
       .toList();
   if (zoneRestaurants.isEmpty) return null;
   final zoneIds = zoneRestaurants.map((r) => r.id).toSet();
-  final allItems =
-      Catalog.items.where((item) => zoneIds.contains(item.restaurantId)).toList();
+  final allItems = Catalog.items
+      .where((item) => zoneIds.contains(item.restaurantId))
+      .toList();
 
   String restaurantName(String id) =>
       Catalog.restaurantById(id)?.name ?? 'Restaurant';
@@ -150,7 +161,12 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
     final filtered = allItems.where((item) {
       final cat = _categoryNameOf(item).toLowerCase();
       final n = item.name.toLowerCase();
+      // On filtre par catégorie, pas seulement par nom : « Baguette
+      // tradition » n'a pas le mot « pain » mais reste de la boulangerie.
       return cat != 'boissons' &&
+          !cat.contains('boulangerie') &&
+          !cat.contains('dessert') &&
+          !n.contains('baguette') &&
           !n.contains('bissap') &&
           !n.contains('gingembre') &&
           !n.contains('croissant') &&
@@ -250,14 +266,8 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
     return CategoryPageData(
       slug: 'boulangerie',
       title: 'Boulangerie',
-      description:
-          'Pains frais, viennoiseries et beignets cuits chaque matin.',
-      subCategories: const [
-        'Toutes',
-        'Pains',
-        'Viennoiseries',
-        'Beignets',
-      ],
+      description: 'Pains frais, viennoiseries et beignets cuits chaque matin.',
+      subCategories: const ['Toutes', 'Pains', 'Viennoiseries', 'Beignets'],
       items: [
         for (final item in filtered)
           CategoryDishItem(
@@ -266,8 +276,7 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
             subCategory: () {
               final lower = item.name.toLowerCase();
               if (lower.contains('beignet')) return 'Beignets';
-              if (lower.contains('croissant') ||
-                  lower.contains('chocolat')) {
+              if (lower.contains('croissant') || lower.contains('chocolat')) {
                 return 'Viennoiseries';
               }
               return 'Pains';
@@ -292,11 +301,7 @@ CategoryPageData? categoryPageData(String slug, String zoneId) {
       slug: 'dessert',
       title: 'Desserts & Douceurs',
       description: 'Gâteaux, douceurs glacées et fruits de saison.',
-      subCategories: const [
-        'Toutes',
-        'Gâteaux',
-        'Douceurs',
-      ],
+      subCategories: const ['Toutes', 'Gâteaux', 'Douceurs'],
       items: [
         for (final item in filtered)
           CategoryDishItem(

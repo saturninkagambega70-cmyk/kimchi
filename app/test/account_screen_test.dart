@@ -1,32 +1,44 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/core/state/app_state.dart';
 import 'package:kimchi_client/features/account/account_screen.dart';
+import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
+import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
+import 'package:kimchi_client/features/auth/presentation/screens/register_screen.dart';
+
+import 'support/app_harness.dart';
 
 /// Profil — hiérarchie refactorée : titres de section h3 (plus légers que
 /// h1), préférences (paiement/langue) en tuiles plates sans cercle avec
 /// valeur à droite, empty states différenciés (Favoris riche avec cercle,
 /// Historique compact + CTA, Adresses compact sans CTA), déconnexion
 /// visible seulement si connecté.
-Future<AppState> _pumpAccount(
+Future<AppHarness> _pumpAccount(
   WidgetTester tester, {
   bool signedIn = false,
 }) async {
   tester.view.physicalSize = const Size(360, 900);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  final state = AppState();
-  if (signedIn) state.signIn('+22670102030', name: 'Awa');
+  final harness = AppHarness(
+    user: signedIn
+        ? const AuthUser(
+            id: 'user-awa',
+            email: 'awa@example.test',
+            name: 'Awa',
+            phone: '+22670102030',
+          )
+        : null,
+  );
+  harness.registerGlobals();
   await tester.pumpWidget(
-    ChangeNotifierProvider.value(
-      value: state,
-      child: const MaterialApp(home: AccountScreen()),
+    harness.wrap(
+      const MaterialApp(home: AccountScreen()),
+      featureFixtures: false,
     ),
   );
   await tester.pump();
-  return state;
+  return harness;
 }
 
 void main() {
@@ -38,7 +50,7 @@ void main() {
   testWidgets('invite : empty states différenciés + préférences plates', (
     tester,
   ) async {
-    final state = await _pumpAccount(tester);
+    final harness = await _pumpAccount(tester);
     expect(tester.takeException(), isNull);
 
     // Titre de page.
@@ -56,13 +68,32 @@ void main() {
     expect(find.text(t('account.currentLanguage')), findsOneWidget);
     // Invite : pas de déconnexion.
     expect(find.text(t('account.signOut')), findsNothing);
-    state.dispose();
+    await harness.dispose();
+  });
+
+  testWidgets('invite : « Se connecter » ouvre le login, puis inscription', (
+    tester,
+  ) async {
+    final harness = await _pumpAccount(tester);
+    await tester.tap(find.text(t('account.signIn')).first);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    final registerLink = find.text(
+      '${t('auth.noAccount')} ${t('auth.switchToRegister')}',
+    );
+    expect(registerLink, findsOneWidget);
+
+    await tester.tap(registerLink);
+    await tester.pumpAndSettle();
+    expect(find.byType(RegisterScreen), findsOneWidget);
+    await harness.dispose();
   });
 
   testWidgets('connecté : déconnexion en ligne plate visible', (tester) async {
-    final state = await _pumpAccount(tester, signedIn: true);
+    final harness = await _pumpAccount(tester, signedIn: true);
     expect(tester.takeException(), isNull);
     expect(find.text(t('account.signOut')), findsOneWidget);
-    state.dispose();
+    await harness.dispose();
   });
 }

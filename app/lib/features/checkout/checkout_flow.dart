@@ -1,16 +1,30 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/domain/phone.dart';
+import '../../core/error/errors.dart';
 import '../../core/i18n/i18n.dart';
 import '../../core/models/models.dart';
-import '../../core/state/app_state.dart';
+import '../../app/shell_cubit.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import '../auth/presentation/bloc/auth_event.dart';
+import '../auth/presentation/screens/login_screen.dart';
+import 'presentation/bloc/delivery_cubit.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/ids.dart';
 import '../../core/utils/money.dart';
+import '../catalog/domain/entities/catalog_entities.dart';
+import '../catalog/presentation/bloc/catalog_bloc.dart';
+
 import '../../widgets/press_scale.dart';
+import '../../app/navigation.dart';
+import '../cart/cart.dart';
+import '../orders/domain/entities/order.dart' as api;
+import '../orders/presentation/bloc/checkout_bloc.dart';
+import '../orders/presentation/order_view_adapters.dart';
 
 /// Checkout (s05 + s06) — portage de `checkout-flow.tsx` : identite invite
 /// (telephone → OTP), puis paiement prepaye mobile money (BR-03 mode 1).
@@ -24,7 +38,9 @@ class CheckoutFlow extends StatefulWidget {
 }
 
 enum _Step { phone, otp, verified }
+
 enum _PayStep { choose, processing, success, failed }
+
 enum _Provider { orange, moov }
 
 class _CheckoutFlowState extends State<CheckoutFlow> {
@@ -38,10 +54,13 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
   int _cooldown = 0;
   Timer? _cooldownTimer;
   bool _verifying = false;
+  bool _signInRequired = false;
+  bool _signingIn = false;
+  Failure? _failure;
 
   late final List<TextEditingController> _digits;
   late final List<FocusNode> _digitFocus;
-  List<String> _createdOrderIds = const [];
+  List<api.Order> _createdOrders = const [];
 
   @override
   void initState() {
@@ -53,11 +72,23 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // Compte deja verifie : la porte identite est franchie (BR-09).
+    // Le gate identité est franchi par la session; la preuve OTP locale,
+    // elle, reste rattachée à l'utilisateur pour le profil et le reset.
     if (!_stepBootstrapped) {
       _stepBootstrapped = true;
-      if (!context.read<AppState>().isGuest) {
+      // Un compte connecté a déjà franchi la porte identité (BR-09). La
+      // preuve OTP locale reste rattachée à l'utilisateur pour le profil.
+      if (context.read<AuthBloc>().state.isAuthenticated) {
         _step = _Step.verified;
+      }
+      // Le contact saisi dans le tunnel est déjà normalisé : on pré-remplit le
+      // champ local (sans doubler le préfixe +226 affiché par le widget).
+      final contact = context.read<DeliveryCubit>().state.contactPhone;
+      final normalized = contact == null ? null : normalizePhone(contact);
+      if (normalized != null) {
+        _phoneController.text = normalized.startsWith(bfPrefix)
+            ? normalized.substring(bfPrefix.length)
+            : normalized;
       }
     }
   }
@@ -110,48 +141,188 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     });
   }
 
-  /// Prototype : tout code a 6 chiffres verifie (SMS simule).
+  /// Mode démo : aucun SMS réel n'est envoyé, seul le code de test est accepté.
   Future<void> _verify() async {
     if (_verifying) return;
     final code = _digits.map((c) => c.text).join();
     if (code.length < 6) return;
     setState(() => _verifying = true);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     if (!mounted) return;
-    context.read<AppState>().signIn(_normalizePhone());
+    if (code != '123456') {
+      setState(() => _verifying = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(t('client.onboarding.otp.demoWrongCode'))),
+        );
+      return;
+    }
+    // Mode démo explicite : pas de SMS réel, le code de test valide le contact
+    // pour L'IDENTITÉ courante (null = invité).
+    final userId = context.read<AuthBloc>().state.user?.id;
+    context.read<DeliveryCubit>().setContactPhone(
+      _normalizePhone(),
+      verified: true,
+      verifiedUserId: userId,
+    );
     setState(() {
       _verifying = false;
       _step = _Step.verified;
     });
   }
 
+  void _fillDemoCode() {
+    for (var i = 0; i < _digits.length; i++) {
+      _digits[i].text = '123456'[i];
+    }
+    for (final f in _digitFocus) {
+      f.unfocus();
+    }
+    setState(() {});
+  }
+
   String _normalizePhone() =>
       normalizePhone(_phoneController.text) ?? _phoneController.text.trim();
 
-  /// Simule la passerelle prepayee : UN règlement → N commandes (une par
-  /// restaurant). Aucune commande n'existe avant confirmation.
+  /// Un invité ne doit jamais appeler `POST /orders` (401 garanti). On
+  /// empile LoginScreen au-dessus du checkout : son `maybePop()` après
+  /// connexion ramène ici avec le panier et les infos intactes.
+  /// Un OTP validé pour cette identité (invité inclus) autorise le tunnel démo.
+  /// Une vérification héritée d'un autre compte est ignorée.
+  Future<bool> _ensureAuthenticated() async {
+    final auth = context.read<AuthBloc>();
+    final delivery = context.read<DeliveryCubit>();
+    // Connecté = autorisé. Pour un invité, seul l'OTP validé dans CE tunnel
+    // ouvre la porte démo ; un flag hérité d'un autre compte est ignoré.
+    if (auth.state.isAuthenticated || delivery.state.phoneVerifiedFor(null)) {
+      return true;
+    }
+    await pushTakeover<void>(context, LoginScreen(authBloc: auth));
+    if (!mounted) return false;
+    return auth.state.isAuthenticated;
+  }
+
+  /// Un 401 pendant le paiement : on synchronise l'AuthBloc AVANT d'ouvrir
+  /// la connexion, sinon le guard du routeur considererait encore l'utilisateur
+  /// connecte et renverrait /login vers l'ecran d'echec.
+  ///
+  /// Le login est pousse en Navigator (et non `router.go`) : CheckoutFlow est
+  /// lui-meme un takeover, donc un `go` ecraserait la pile et perdrait le
+  /// panier. Au retour, on revient sur l'ecran de paiement sans toucher au
+  /// panier ni au repere de livraison.
+  Future<void> _signInAfterExpiry() async {
+    if (_signingIn || !mounted) return;
+    setState(() => _signingIn = true);
+    final auth = context.read<AuthBloc>();
+    auth.add(const AuthSessionExpired());
+    // Le 401 a déjà émis l'état invité ; on ne attend un nouvel événement que
+    // si nécessaire, avec une borne temps pour ne jamais bloquer le clic.
+    if (!auth.state.isGuest) {
+      await auth.stream
+          .firstWhere((s) => s.isGuest)
+          .timeout(
+            const Duration(milliseconds: 200),
+            onTimeout: () => auth.state,
+          );
+    }
+    if (!mounted) return;
+    await pushTakeover<void>(context, LoginScreen(authBloc: auth));
+    if (!mounted) return;
+    setState(() {
+      _signingIn = false;
+      if (auth.state.isAuthenticated) {
+        _signInRequired = false;
+        _failure = null;
+        _payStep = _PayStep.choose;
+      }
+    });
+  }
+
+  bool _isSessionExpired(Failure? failure) =>
+      failure is AuthFailure && failure.statusCode == 401;
+
+  /// Simule la passerelle prépayée : UN règlement → N `POST /orders` (une par
+  /// restaurant). Aucune commande n'existe avant confirmation du bloc, et
+  /// aucun prix n'est envoyé : le serveur recalcule depuis les menuItems.
   Future<void> _runPayment() async {
     await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
-    final state = context.read<AppState>();
-    final created = state.placeOrders(
-      paymentMode: _provider == _Provider.orange
-          ? PaymentMode.prepaidOrange
-          : PaymentMode.prepaidMoov,
-      addressHint: state.deliveryLandmark,
+    final delivery = context.read<DeliveryCubit>();
+    final user = context.read<AuthBloc>().state.user;
+    final cart = context.read<CartCubit>().state;
+    final bloc = context.read<CheckoutBloc>();
+    // Orange et Moov sont tous deux du mobile money prépayé (BR-03), jamais
+    // du cash à la livraison : le mode est porté par le draft, pas par le prix.
+    const method = api.PaymentMethod.mobileMoney;
+    // Le contact du tunnel peut être local (71007070) ou E.164 (+226…) :
+    // le draft envoyé à l'API est toujours normalisé.
+    final contactPhone =
+        normalizePhone(delivery.state.contactPhone ?? '') ??
+        normalizePhone(user?.phone ?? '') ??
+        delivery.state.contactPhone ??
+        user?.phone;
+    final drafts = [
+      for (final id in cart.restaurantIds)
+        api.CreateOrderInput(
+          restaurantId: id,
+          items: [
+            for (final line in cart.linesByRestaurant(id))
+              api.CreateOrderItem(
+                menuItemId: line.itemId,
+                qty: line.quantity,
+                note: line.note,
+              ),
+          ],
+          fulfillmentMode:
+              delivery.state.fulfillmentOf(id) == FulfillmentMode.pickup
+              ? api.FulfillmentMode.pickup
+              : api.FulfillmentMode.delivery,
+          paymentMethod: method,
+          address: delivery.state.landmark,
+          contactName: user?.name,
+          contactPhone: contactPhone,
+        ),
+    ];
+    final done = bloc.stream.firstWhere(
+      (s) =>
+          s.status == CheckoutStatus.success ||
+          s.status == CheckoutStatus.failure,
     );
-    setState(() {
-      _createdOrderIds = created.map((o) => o.id).toList();
-      _payStep = _PayStep.success;
-    });
+    bloc.add(CheckoutSubmittedAll(drafts));
+    final result = await done;
+    if (!mounted) return;
+    if (result.isSuccess && result.orders.isNotEmpty) {
+      context.read<CartCubit>().clear();
+      delivery.clearDeliveryGate();
+      setState(() {
+        _signInRequired = false;
+        _createdOrders = result.orders;
+        _payStep = _PayStep.success;
+      });
+    } else {
+      final expired = _isSessionExpired(result.failure);
+      if (expired) {
+        // Le token est périmé : on aligne l'AuthBloc immédiatement (état
+        // invité), pas seulement au clic sur « Se connecter ».
+        context.read<AuthBloc>().add(const AuthSessionExpired());
+      }
+      setState(() {
+        // 401 : session expirée entre le tunnel et le paiement — on propose
+        // la connexion au lieu d'un échec muet. On conserve l'échec réel pour
+        // l'afficher : une 422 Zod ou un restaurant fermé ne doit pas ressembler
+        // à un paiement mystérieusement annulé.
+        _signInRequired = expired;
+        _failure = result.failure;
+        _payStep = _PayStep.failed;
+      });
+    }
   }
 
   int get _flowStep => _payStep == _PayStep.success ? 3 : 2;
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-
     return Scaffold(
       backgroundColor: KimchiColors.ivory,
       appBar: AppBar(
@@ -169,7 +340,10 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
                 shape: BoxShape.circle,
                 boxShadow: KimchiShadows.card,
               ),
-              child: const Icon(LucideIcons.chevronLeft, color: KimchiColors.ink),
+              child: const Icon(
+                LucideIcons.chevronLeft,
+                color: KimchiColors.ink,
+              ),
             ),
           ),
         ),
@@ -185,17 +359,25 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 300),
               child: switch (_payStep) {
-                _PayStep.choose => _buildIdentityOrPay(state),
+                _PayStep.choose => _buildIdentityOrPay(),
                 _PayStep.processing => _ProcessingView(
-                    providerLabel: t(
-                      _provider == _Provider.orange
-                          ? 'client.checkout.orange'
-                          : 'client.checkout.moov',
-                    ),
+                  providerLabel: t(
+                    _provider == _Provider.orange
+                        ? 'client.checkout.orange'
+                        : 'client.checkout.moov',
                   ),
-                _PayStep.success => _SuccessView(orderIds: _createdOrderIds),
+                ),
+                _PayStep.success => _SuccessView(orders: _createdOrders),
                 _PayStep.failed => _FailedView(
-                    onRetry: () => setState(() => _payStep = _PayStep.choose)),
+                  failure: _failure,
+                  needsSignIn: _signInRequired,
+                  onRetry: () => setState(() {
+                    _signInRequired = false;
+                    _failure = null;
+                    _payStep = _PayStep.choose;
+                  }),
+                  onSignIn: _signInRequired ? _signInAfterExpiry : null,
+                ),
               },
             ),
           ),
@@ -204,8 +386,18 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
     );
   }
 
-  Widget _buildIdentityOrPay(AppState state) {
-    return switch (_step) {
+  Widget _buildIdentityOrPay() {
+    final deliveryCubit = context.watch<DeliveryCubit>();
+    final delivery = deliveryCubit.state;
+    final cart = context.watch<CartCubit>().state;
+    // La preuve d'OTP est dans le Cubit (et purgée par l'observateur auth) :
+    // un `_step` local périmé ne peut pas rouvrir la porte après un logout.
+    final authState = context.read<AuthBloc>().state;
+    final verified =
+        authState.isAuthenticated ||
+        delivery.phoneVerifiedFor(authState.user?.id);
+    final step = verified || _step != _Step.verified ? _step : _Step.phone;
+    return switch (step) {
       _Step.phone => _PhoneStep(
         controller: _phoneController,
         error: _phoneError,
@@ -249,16 +441,19 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
         onResend: _cooldown <= 0 ? _sendCode : null,
         onEditPhone: () => setState(() => _step = _Step.phone),
         onVerify: _verify,
+        onFillDemoCode: _fillDemoCode,
       ),
       _Step.verified => _VerifiedStep(
-        landmark: state.deliveryLandmark,
-        summary: state.checkoutSummary,
+        landmark: delivery.landmark,
+        summary: deliveryCubit.checkoutSummaryFor(cart.lines),
         provider: _provider,
         onSelectProvider: (p) => setState(() => _provider = p),
-        onPay: () {
+        onPay: () async {
           if (_provider == null) return;
+          if (!await _ensureAuthenticated()) return;
+          if (!mounted) return;
           setState(() => _payStep = _PayStep.processing);
-          _runPayment();
+          await _runPayment();
         },
       ),
     };
@@ -364,7 +559,9 @@ class _PhoneStep extends StatelessWidget {
               filled: true,
               fillColor: KimchiColors.surface,
               contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 18),
+                horizontal: 16,
+                vertical: 18,
+              ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                 borderSide: const BorderSide(color: KimchiColors.sandStrong),
@@ -410,6 +607,7 @@ class _OtpStep extends StatelessWidget {
     required this.onResend,
     required this.onEditPhone,
     required this.onVerify,
+    required this.onFillDemoCode,
   });
 
   final List<TextEditingController> digits;
@@ -421,6 +619,7 @@ class _OtpStep extends StatelessWidget {
   final VoidCallback? onResend;
   final VoidCallback onEditPhone;
   final VoidCallback onVerify;
+  final VoidCallback onFillDemoCode;
 
   @override
   Widget build(BuildContext context) {
@@ -436,7 +635,57 @@ class _OtpStep extends StatelessWidget {
             t('client.onboarding.otp.body', {'phone': phone}),
             style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: KimchiColors.sand.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(KimchiRadius.xl),
+              border: Border.all(color: KimchiColors.sandStrong),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  LucideIcons.alertCircle,
+                  size: 16,
+                  color: KimchiColors.inkSoft,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    t('client.onboarding.otp.demoHint'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: KimchiColors.inkSoft,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: onFillDemoCode,
+              style: TextButton.styleFrom(
+                foregroundColor: KimchiColors.primary,
+                padding: EdgeInsets.zero,
+                minimumSize: const Size(0, 36),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                t('client.onboarding.otp.demoFill'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               for (var i = 0; i < digits.length; i++)
@@ -457,7 +706,9 @@ class _OtpStep extends StatelessWidget {
                         counterText: '',
                         filled: true,
                         fillColor: KimchiColors.surface,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 18,
+                        ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
                           borderSide: BorderSide(
@@ -468,8 +719,9 @@ class _OtpStep extends StatelessWidget {
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-                          borderSide:
-                              const BorderSide(color: KimchiColors.primary),
+                          borderSide: const BorderSide(
+                            color: KimchiColors.primary,
+                          ),
                         ),
                       ),
                       onChanged: (v) => onDigit(i, v),
@@ -505,7 +757,9 @@ class _OtpStep extends StatelessWidget {
                 onTap: onResend ?? () {},
                 child: Text(
                   cooldown > 0
-                      ? t('client.onboarding.otp.resendCooldown', {'s': cooldown})
+                      ? t('client.onboarding.otp.resendCooldown', {
+                          's': cooldown,
+                        })
                       : t('client.checkout.resend'),
                   style: TextStyle(
                     fontSize: 13,
@@ -570,11 +824,16 @@ class _VerifiedStep extends StatelessWidget {
               color: KimchiColors.success.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(KimchiRadius.x2l),
               border: Border.all(
-                  color: KimchiColors.success.withValues(alpha: 0.30)),
+                color: KimchiColors.success.withValues(alpha: 0.30),
+              ),
             ),
             child: Row(
               children: [
-                const Icon(LucideIcons.badgeCheck, size: 18, color: KimchiColors.success),
+                const Icon(
+                  LucideIcons.badgeCheck,
+                  size: 18,
+                  color: KimchiColors.success,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -602,8 +861,11 @@ class _VerifiedStep extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.mapPin,
-                      size: 18, color: KimchiColors.primary),
+                  const Icon(
+                    LucideIcons.mapPin,
+                    size: 18,
+                    color: KimchiColors.primary,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
@@ -619,10 +881,7 @@ class _VerifiedStep extends StatelessWidget {
               ),
             )
           else
-            Text(
-              t('client.checkout.noOrderYet'),
-              style: KimchiTheme.caption,
-            ),
+            Text(t('client.checkout.noOrderYet'), style: KimchiTheme.caption),
           const SizedBox(height: 20),
 
           Text(t('client.checkout.payTitle'), style: KimchiTheme.h2),
@@ -679,8 +938,9 @@ class _VerifiedStep extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _PrimaryCta(
-            label: t('client.checkout.payCta',
-                {'total': formatXof(summary.grandTotalXof)}),
+            label: t('client.checkout.payCta', {
+              'total': formatXof(summary.grandTotalXof),
+            }),
             enabled: provider != null,
             onTap: onPay,
           ),
@@ -781,13 +1041,13 @@ class _ProviderCard extends StatelessWidget {
               style: KimchiTheme.body.copyWith(fontWeight: FontWeight.w600),
             ),
             const Spacer(),
-            Icon(LucideIcons.shieldCheck,
-                size: 14, color: KimchiColors.inkSoft),
-            const SizedBox(width: 4),
-            Text(
-              t('client.checkout.secure'),
-              style: KimchiTheme.caption,
+            Icon(
+              LucideIcons.shieldCheck,
+              size: 14,
+              color: KimchiColors.inkSoft,
             ),
+            const SizedBox(width: 4),
+            Text(t('client.checkout.secure'), style: KimchiTheme.caption),
           ],
         ),
       ),
@@ -871,14 +1131,19 @@ class _ProcessingView extends StatelessWidget {
   }
 }
 
-/// Succes — pop de confirmation, CTA vers le suivi. La commande existe desormais.
+/// Succes — pop de confirmation, CTA vers le suivi. Une commande par
+/// restaurant : on affiche le nom et une référence courte pour chacune.
 class _SuccessView extends StatelessWidget {
-  const _SuccessView({required this.orderIds});
+  const _SuccessView({required this.orders});
 
-  final List<String> orderIds;
+  final List<api.Order> orders;
 
   @override
   Widget build(BuildContext context) {
+    // Provider optionnel : l'écran reste montable dans les tests isolés.
+    final apiRestaurants =
+        context.watch<CatalogBloc?>()?.state.restaurants ??
+        const <Restaurant>[];
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -898,20 +1163,41 @@ class _SuccessView extends StatelessWidget {
                   color: KimchiColors.success,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(LucideIcons.check,
-                    size: 44, color: Colors.white),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 44,
+                  color: Colors.white,
+                ),
               ),
             ),
             const SizedBox(height: 24),
-            Text(t('client.checkout.payConfirmed'), style: KimchiTheme.h2),
-            if (orderIds.isNotEmpty) ...[
+            Text(
+              orders.length > 1
+                  ? t('client.checkout.payConfirmedMany')
+                  : t('client.checkout.payConfirmed'),
+              style: KimchiTheme.h2,
+            ),
+            if (orders.isNotEmpty) ...[
               const SizedBox(height: 8),
-              for (final id in orderIds)
+              for (final order in orders) ...[
                 Text(
-                  t('client.checkout.payReference', {'ref': id}),
+                  orderRestaurantName(order, apiRestaurants),
+                  textAlign: TextAlign.center,
+                  style: KimchiTheme.caption.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Text(
+                  t('client.checkout.payReference', {
+                    'ref': shortOrderReference(
+                      order.id,
+                      orderNumber: order.orderNumber,
+                    ),
+                  }),
                   textAlign: TextAlign.center,
                   style: KimchiTheme.caption,
                 ),
+              ],
             ],
             const SizedBox(height: 8),
             Text(
@@ -925,7 +1211,7 @@ class _SuccessView extends StatelessWidget {
               enabled: true,
               onTap: () {
                 final nav = Navigator.of(context, rootNavigator: true);
-                context.read<AppState>().goToTab(AppState.tabOrders);
+                openTab(context, ShellCubit.tabOrders);
                 // Ferme checkout + panier pour atterrir sur l'onglet Commandes.
                 nav.popUntil((route) => route.isFirst);
               },
@@ -939,9 +1225,55 @@ class _SuccessView extends StatelessWidget {
 
 /// Echec — le panier est garde, on peut reessayer ou changer de fournisseur.
 class _FailedView extends StatelessWidget {
-  const _FailedView({required this.onRetry});
+  const _FailedView({
+    required this.onRetry,
+    required this.failure,
+    this.needsSignIn = false,
+    this.onSignIn,
+  });
 
   final VoidCallback onRetry;
+  final Failure? failure;
+  final bool needsSignIn;
+  final VoidCallback? onSignIn;
+
+  String _message(Failure? failure) {
+    if (failure == null) {
+      return '${t('client.checkout.payNoOrder')}\n${t('client.checkout.payCartKept')}';
+    }
+    return switch (failure) {
+      NetworkFailure() =>
+        '${t('auth.errors.network')}\n${t('client.checkout.payCartKept')}',
+      AuthFailure(statusCode: 401) =>
+        '${t('auth.errors.sessionExpired')}\n${t('client.checkout.payCartKept')}',
+      AuthFailure() =>
+        '${t('account.favoriteAuthRequired')}\n${t('client.checkout.payCartKept')}',
+      ServerFailure(:final fieldErrors) when fieldErrors.isNotEmpty =>
+        '${_fieldMessage(fieldErrors.first)}\n${t('client.checkout.payCartKept')}',
+      ServerFailure(:final message)
+          when message.trim().isNotEmpty && message != 'unprocessable' =>
+        '$message\n${t('client.checkout.payCartKept')}',
+      ServerFailure(statusCode: 422) =>
+        '${t('account.favoriteInvalid')}\n${t('client.checkout.payCartKept')}',
+      ServerFailure(:final statusCode) when statusCode >= 500 =>
+        '${t('auth.errors.server')}\n${t('client.checkout.payCartKept')}',
+      _ =>
+        '${t('client.checkout.payNoOrder')}\n${t('client.checkout.payCartKept')}',
+    };
+  }
+
+  String _fieldMessage(FieldError error) {
+    if (error.field.contains('restaurantId') ||
+        error.field.contains('menuItemId') ||
+        error.message == 'invalid_object_id') {
+      return t('account.favoriteInvalid');
+    }
+    if (error.field == 'address') return t('client.checkout.addressInvalid');
+    if (error.message.isNotEmpty && error.message != 'required') {
+      return error.message;
+    }
+    return t('client.checkout.payNoOrder');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -951,22 +1283,32 @@ class _FailedView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(LucideIcons.alertCircle,
-                size: 48, color: KimchiColors.primary),
+            const Icon(
+              LucideIcons.alertCircle,
+              size: 48,
+              color: KimchiColors.primary,
+            ),
             const SizedBox(height: 16),
             Text(t('client.checkout.payFailed'), style: KimchiTheme.h2),
             const SizedBox(height: 8),
             Text(
-              '${t('client.checkout.payNoOrder')}\n${t('client.checkout.payCartKept')}',
+              _message(failure),
               textAlign: TextAlign.center,
               style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
             ),
             const SizedBox(height: 24),
-            _PrimaryCta(
-              label: t('client.checkout.payRetry'),
-              enabled: true,
-              onTap: onRetry,
-            ),
+            if (needsSignIn && onSignIn != null)
+              _PrimaryCta(
+                label: t('account.signIn'),
+                enabled: true,
+                onTap: onSignIn!,
+              )
+            else
+              _PrimaryCta(
+                label: t('client.checkout.payRetry'),
+                enabled: true,
+                onTap: onRetry,
+              ),
           ],
         ),
       ),

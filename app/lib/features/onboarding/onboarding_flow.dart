@@ -1,16 +1,28 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../core/theme/kimchi_icons.dart';
-import 'package:provider/provider.dart';
 
+import '../../app/navigation.dart';
 import '../../core/i18n/i18n.dart';
+import '../../core/models/models.dart';
 import '../../core/data/catalog.dart';
-import '../../core/state/app_state.dart';
+import '../../injection.dart';
+import '../account/presentation/bloc/account_bloc.dart';
+import '../account/presentation/bloc/account_event.dart';
+import '../auth/presentation/bloc/auth_bloc.dart';
+import '../auth/presentation/bloc/auth_event.dart';
+import '../auth/presentation/screens/login_screen.dart';
+import '../auth/presentation/screens/register_screen.dart';
+import '../auth/presentation/widgets/auth_messages.dart';
+import '../catalog/presentation/bloc/zone_cubit.dart';
 import '../../core/theme/app_theme.dart';
 import '../../widgets/press_scale.dart';
 import '../../widgets/kimchi_mark.dart';
 import 'onboarding_screen.dart';
+import 'presentation/bloc/onboarding_cubit.dart';
 
 /// Onboarding invite (porte d'entree) — portage de `onboarding-flow.tsx` :
 /// welcome → values → zone → phone → otp → done. Chaque etape gagne sa place :
@@ -30,6 +42,17 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   _Step _step = _Step.welcome;
   String _zoneId = 'ouaga-2000';
 
+  /// Zones de l'API quand le composition root est disponible ; le catalogue
+  /// local sert de repli pour les tests/widgets isolés.
+  ZoneCubit? _zoneCubit;
+  StreamSubscription<ZoneState>? _zoneSubscription;
+  List<ClientZone> _zones = Catalog.zones;
+
+  /// Flag local d'onboarding + zone choisie. Fourni par le routeur via
+  /// `BlocProvider`, ou récupéré depuis le composition root en fallback.
+  OnboardingCubit? _onboarding;
+  StreamSubscription<OnboardingState>? _onboardingSubscription;
+
   // Formulaire (email / mot de passe) — comme le web.
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -46,12 +69,49 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   @override
   void initState() {
     super.initState();
-    _digitControllers = List.generate(_otpLength, (_) => TextEditingController());
+    _digitControllers = List.generate(
+      _otpLength,
+      (_) => TextEditingController(),
+    );
     _digitFocus = List.generate(_otpLength, (_) => FocusNode());
+    try {
+      // BlocProvider posé par le routeur quand il est disponible.
+      _onboarding = context.read<OnboardingCubit>();
+    } on Object {
+      // Sinon, instance unique du composition root (tests / widgets isolés).
+      _onboarding = sl.isRegistered<OnboardingCubit>()
+          ? sl<OnboardingCubit>()
+          : null;
+    }
+    if (_onboarding != null) {
+      _zoneId = _onboarding!.state.zoneId;
+      _onboardingSubscription = _onboarding!.stream.listen((state) {
+        if (!mounted || state.zoneId == _zoneId) return;
+        setState(() => _zoneId = state.zoneId);
+      });
+      _onboarding!.load();
+    }
+    if (sl.isRegistered<ZoneCubit>()) {
+      _zoneCubit = sl<ZoneCubit>()..load();
+      _zoneSubscription = _zoneCubit!.stream.listen((state) {
+        if (!mounted || state.zones.isEmpty) return;
+        setState(() {
+          _zones = state.zones
+              .map(
+                (z) => ClientZone(id: z.id, lat: z.centerLat, lng: z.centerLng),
+              )
+              .toList(growable: false);
+        });
+      });
+    }
   }
 
   @override
   void dispose() {
+    _onboardingSubscription?.cancel();
+    // Le cubit appartient au BlocProvider/get_it : on ne le ferme pas ici.
+    _zoneSubscription?.cancel();
+    _zoneCubit?.close();
     _cooldownTimer?.cancel();
     _emailController.dispose();
     _passwordController.dispose();
@@ -83,7 +143,8 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   void _pickZone(String id) {
     setState(() => _zoneId = id);
-    context.read<AppState>().selectZone(id);
+    // Persistance via OnboardingCubit : aucun Provider/AppState ici.
+    _onboarding?.selectZone(id);
   }
 
   /// Prototype : simule l'envoi SMS — compte a rebours de renvoi de 60 s.
@@ -113,30 +174,84 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     setState(() => _verifying = true);
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!mounted) return;
-    context.read<AppState>().signIn('+22670000000');
+    // Aucune session fictive : le vrai login passe par /auth/login. Le code
+    // OTP ne fait ici que valider la saisie avant l'écran de fin.
     setState(() => _verifying = false);
     _go(_Step.done);
   }
 
-  void _finish() {
-    context.read<AppState>().completeOnboarding();
+  Future<void> _finish() async {
+    await _onboarding?.completeOnboarding();
+    if (!mounted) return;
+    // Le profil relit ses préférences locales après l'onboarding.
+    try {
+      context.read<AccountBloc>().add(const OnboardingCompleted());
+    } on Object {
+      // Écran isolé sans AccountBloc : le flag local reste persistant.
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('/home');
+      return;
+    }
     final nav = Navigator.of(context);
     if (nav.canPop()) nav.pop();
   }
 
-  void _login() {
-    // Comme le web : « Se connecter » clot l'onboarding sans session fictive.
-    // Le vrai compte se cree via OTP depuis le profil (ProfileLoginToggle).
-    _finish();
+  AuthBloc? _authBloc() {
+    try {
+      return context.read<AuthBloc>();
+    } on ProviderNotFoundException {
+      return sl.isRegistered<AuthBloc>() ? sl<AuthBloc>() : null;
+    }
+  }
+
+  /// Connexion réelle : plus de session fictive ni de faux code SMS. Les
+  /// champs email/mot de passe de cette étape alimentent `AuthBloc`.
+  Future<void> _login() async {
+    final bloc = _authBloc();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    if (bloc == null || email.isEmpty || password.isEmpty) {
+      // Saisie incomplète (ou écran isolé sans bloc) : le vrai écran de
+      // connexion valide les champs et donne aussi accès à l'inscription.
+      await pushTakeover<void>(context, LoginScreen(authBloc: bloc));
+      if (mounted && bloc?.state.isAuthenticated == true) _finish();
+      return;
+    }
+    if (bloc.state.isAuthenticated) {
+      _finish();
+      return;
+    }
+    final settled = bloc.stream.firstWhere(
+      (state) => state.isAuthenticated || state.failure != null,
+    );
+    bloc.add(AuthLoginSubmitted(email: email, password: password));
+    final state = await settled;
+    if (!mounted) return;
+    if (state.isAuthenticated) {
+      _finish();
+    } else if (state.failure != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(authFailureMessage(state.failure!))),
+      );
+    }
+  }
+
+  /// Lien d'inscription : `POST /auth/register` passe par le même AuthBloc.
+  Future<void> _register() async {
+    final bloc = _authBloc();
+    await pushTakeover<void>(context, RegisterScreen(authBloc: bloc));
+    if (mounted && bloc?.state.isAuthenticated == true) _finish();
   }
 
   double get _progress => switch (_step) {
-        _Step.welcome || _Step.phone => 0.08,
-        _Step.pillars => 0.25,
-        _Step.zone => 0.50,
-        _Step.otp => 0.75,
-        _Step.done => 1.0,
-      };
+    _Step.welcome || _Step.phone => 0.08,
+    _Step.pillars => 0.25,
+    _Step.zone => 0.50,
+    _Step.otp => 0.75,
+    _Step.done => 1.0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -183,40 +298,48 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
                 ),
                 child: switch (_step) {
                   _Step.welcome => _WelcomeStep(
-                      key: const ValueKey('welcome'),
-                      onGuest: _finish,
-                      onSignup: () => _go(_Step.phone),
-                    ),
+                    key: const ValueKey('welcome'),
+                    onGuest: _finish,
+                    onSignup: () => _go(_Step.phone),
+                  ),
                   _Step.pillars => _ValuesStep(
-                      key: const ValueKey('values'),
-                      onNext: () => _go(_Step.zone)),
+                    key: const ValueKey('values'),
+                    onNext: () => _go(_Step.zone),
+                  ),
                   _Step.zone => _ZoneStep(
-                      key: const ValueKey('zone'),
-                      zoneId: _zoneId,
-                      onPick: _pickZone,
-                      onCta: () => _go(_Step.phone)),
+                    key: const ValueKey('zone'),
+                    zoneId: _zoneId,
+                    zones: _zones,
+                    onPick: _pickZone,
+                    onCta: () => _go(_Step.phone),
+                  ),
                   _Step.phone => _PhoneStep(
-                      key: const ValueKey('phone'),
-                      emailController: _emailController,
-                      passwordController: _passwordController,
-                      showPassword: _showPassword,
-                      onTogglePassword: () =>
-                          setState(() => _showPassword = !_showPassword),
-                      onBack: _back,
-                      onLogin: _login),
+                    key: const ValueKey('phone'),
+                    emailController: _emailController,
+                    passwordController: _passwordController,
+                    showPassword: _showPassword,
+                    onTogglePassword: () =>
+                        setState(() => _showPassword = !_showPassword),
+                    onBack: _back,
+                    onLogin: _login,
+                    onRegister: _register,
+                  ),
                   _Step.otp => _OtpStep(
-                      key: const ValueKey('otp'),
-                      controllers: _digitControllers,
-                      focusNodes: _digitFocus,
-                      cooldown: _cooldown,
-                      verifying: _verifying,
-                      onCodeComplete: _verifyCode,
-                      onBack: _back,
-                      onResend: _cooldown <= 0 ? _sendCode : null,
-                      onEditPhone: () => _go(_Step.phone),
-                      onSkip: _finish),
+                    key: const ValueKey('otp'),
+                    controllers: _digitControllers,
+                    focusNodes: _digitFocus,
+                    cooldown: _cooldown,
+                    verifying: _verifying,
+                    onCodeComplete: _verifyCode,
+                    onBack: _back,
+                    onResend: _cooldown <= 0 ? _sendCode : null,
+                    onEditPhone: () => _go(_Step.phone),
+                    onSkip: _finish,
+                  ),
                   _Step.done => _DoneStep(
-                      key: const ValueKey('done'), onCta: _finish),
+                    key: const ValueKey('done'),
+                    onCta: _finish,
+                  ),
                 },
               ),
             ),
@@ -245,7 +368,11 @@ class _BackButton extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: KimchiShadows.card,
         ),
-        child: const Icon(LucideIcons.chevronLeft, size: 22, color: KimchiColors.ink),
+        child: const Icon(
+          LucideIcons.chevronLeft,
+          size: 22,
+          color: KimchiColors.ink,
+        ),
       ),
     );
   }
@@ -295,17 +422,18 @@ class _ProgressBar extends StatelessWidget {
 ///   │  [CTA outline]   │
 ///   └──────────────────┘
 class _WelcomeStep extends StatelessWidget {
-  const _WelcomeStep({super.key, required this.onGuest, required this.onSignup});
+  const _WelcomeStep({
+    super.key,
+    required this.onGuest,
+    required this.onSignup,
+  });
 
   final VoidCallback onGuest;
   final VoidCallback onSignup;
 
   @override
   Widget build(BuildContext context) {
-    return OnboardingScreen(
-      onGuest: onGuest,
-      onSignup: onSignup,
-    );
+    return OnboardingScreen(onGuest: onGuest, onSignup: onSignup);
   }
 }
 
@@ -387,7 +515,9 @@ class _ValuesStep extends StatelessWidget {
                         child: Padding(
                           padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
                           child: ClipRRect(
-                            borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.x2l,
+                            ),
                             child: AspectRatio(
                               aspectRatio: 1,
                               child: Image.asset(photo, fit: BoxFit.cover),
@@ -398,7 +528,10 @@ class _ValuesStep extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 24),
-                Text(t('client.onboarding.values.title'), style: KimchiTheme.h1),
+                Text(
+                  t('client.onboarding.values.title'),
+                  style: KimchiTheme.h1,
+                ),
                 const SizedBox(height: 20),
                 for (final (icon, titleKey, bodyKey) in _pillars)
                   Padding(
@@ -411,9 +544,15 @@ class _ValuesStep extends StatelessWidget {
                           height: 48,
                           decoration: BoxDecoration(
                             color: KimchiColors.sand,
-                            borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                            borderRadius: BorderRadius.circular(
+                              KimchiRadius.x2l,
+                            ),
                           ),
-                          child: Icon(icon, size: 24, color: KimchiColors.primary),
+                          child: Icon(
+                            icon,
+                            size: 24,
+                            color: KimchiColors.primary,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         Expanded(
@@ -422,8 +561,9 @@ class _ValuesStep extends StatelessWidget {
                             children: [
                               Text(
                                 t(titleKey),
-                                style: KimchiTheme.body
-                                    .copyWith(fontWeight: FontWeight.w600),
+                                style: KimchiTheme.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
@@ -458,11 +598,13 @@ class _ZoneStep extends StatelessWidget {
   const _ZoneStep({
     super.key,
     required this.zoneId,
+    required this.zones,
     required this.onPick,
     required this.onCta,
   });
 
   final String zoneId;
+  final List<ClientZone> zones;
   final void Function(String) onPick;
   final VoidCallback onCta;
 
@@ -480,7 +622,7 @@ class _ZoneStep extends StatelessWidget {
             style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
           ),
           const SizedBox(height: 24),
-          for (final zone in Catalog.zones)
+          for (final zone in zones)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _ZoneOption(
@@ -556,7 +698,11 @@ class _ZoneOption extends StatelessWidget {
                     : Border.all(color: KimchiColors.sandStrong),
               ),
               child: selected
-                  ? const Icon(LucideIcons.check, size: 14, color: KimchiColors.ivory)
+                  ? const Icon(
+                      LucideIcons.check,
+                      size: 14,
+                      color: KimchiColors.ivory,
+                    )
                   : null,
             ),
           ],
@@ -578,6 +724,7 @@ class _PhoneStep extends StatelessWidget {
     required this.onTogglePassword,
     required this.onBack,
     required this.onLogin,
+    required this.onRegister,
   });
 
   final TextEditingController emailController;
@@ -586,6 +733,7 @@ class _PhoneStep extends StatelessWidget {
   final VoidCallback onTogglePassword;
   final VoidCallback onBack;
   final VoidCallback onLogin;
+  final VoidCallback onRegister;
 
   @override
   Widget build(BuildContext context) {
@@ -604,7 +752,9 @@ class _PhoneStep extends StatelessWidget {
                   onTap: onBack,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: KimchiColors.deep,
                       borderRadius: BorderRadius.circular(999),
@@ -613,8 +763,11 @@ class _PhoneStep extends StatelessWidget {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.chevronLeft,
-                            size: 16, color: KimchiColors.ivory),
+                        const Icon(
+                          LucideIcons.chevronLeft,
+                          size: 16,
+                          color: KimchiColors.ivory,
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           t('common.back'),
@@ -629,9 +782,7 @@ class _PhoneStep extends StatelessWidget {
                   ),
                 ),
                 // Logo Kimchi centré
-                const Expanded(
-                  child: Center(child: KimchiMark(size: 28)),
-                ),
+                const Expanded(child: Center(child: KimchiMark(size: 28))),
                 // Aide — discret
                 Text(
                   t('common.help'),
@@ -706,8 +857,29 @@ class _PhoneStep extends StatelessWidget {
                 ),
                 const SizedBox(height: 20),
                 // CTA principal
-                _PrimaryCta(
-                    label: t('account.signIn'), onTap: onLogin),
+                _PrimaryCta(label: t('account.signIn'), onTap: onLogin),
+                const SizedBox(height: 12),
+                // Inscription réelle via POST /auth/register.
+                PressScale(
+                  onTap: onRegister,
+                  child: Container(
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: KimchiColors.surface,
+                      borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                      border: Border.all(color: KimchiColors.sandStrong),
+                    ),
+                    child: Text(
+                      '${t('auth.noAccount')} ${t('auth.switchToRegister')}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: KimchiColors.primary,
+                      ),
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 20),
                 // Séparateur « ou »
                 const Row(
@@ -729,9 +901,12 @@ class _PhoneStep extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 16),
-                // Bouton Google — carte surface avec ombre
+                // Bouton Google — message honnête : pas de OAuth critiques
+                // dans cette version, on ne simule jamais une connexion.
                 PressScale(
-                  onTap: onLogin,
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(t('common.googleUnavailable'))),
+                  ),
                   child: Container(
                     height: 56,
                     alignment: Alignment.center,
@@ -744,8 +919,11 @@ class _PhoneStep extends StatelessWidget {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const Icon(LucideIcons.chrome,
-                            size: 22, color: KimchiColors.ink),
+                        const Icon(
+                          LucideIcons.chrome,
+                          size: 22,
+                          color: KimchiColors.ink,
+                        ),
                         const SizedBox(width: 12),
                         Text(
                           t('common.continueWithGoogle'),
@@ -764,7 +942,9 @@ class _PhoneStep extends StatelessWidget {
                   t('client.onboarding.phone.optional'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontSize: 12, color: KimchiColors.inkSoft),
+                    fontSize: 12,
+                    color: KimchiColors.inkSoft,
+                  ),
                 ),
               ],
             ),
@@ -827,7 +1007,10 @@ class _KimchiTextField extends StatelessWidget {
         ),
         filled: true,
         fillColor: KimchiColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(KimchiRadius.x2l),
           borderSide: const BorderSide(color: KimchiColors.sandStrong),
@@ -849,7 +1032,6 @@ class _KimchiTextField extends StatelessWidget {
     );
   }
 }
-
 
 /// Etape otp — six cases, auto-avance, renvoi avec compte a rebours.
 class _OtpStep extends StatelessWidget {
@@ -887,7 +1069,8 @@ class _OtpStep extends StatelessWidget {
         focusNodes.last.unfocus();
         onCodeComplete();
       } else {
-        focusNodes[clean.length.clamp(0, controllers.length - 1)].requestFocus();
+        focusNodes[clean.length.clamp(0, controllers.length - 1)]
+            .requestFocus();
       }
       return;
     }
@@ -912,9 +1095,7 @@ class _OtpStep extends StatelessWidget {
           Text(t('client.onboarding.otp.title'), style: KimchiTheme.h1),
           const SizedBox(height: 8),
           Text(
-            t('client.onboarding.otp.body', {
-              'phone': '+226 70 00 00 00',
-            }),
+            t('client.onboarding.otp.body', {'phone': '+226 70 00 00 00'}),
             style: KimchiTheme.body.copyWith(color: KimchiColors.inkSoft),
           ),
           const SizedBox(height: 24),
@@ -969,7 +1150,9 @@ class _OtpStep extends StatelessWidget {
                 onTap: onResend ?? () {},
                 child: Text(
                   cooldown > 0
-                      ? t('client.onboarding.otp.resendCooldown', {'s': cooldown})
+                      ? t('client.onboarding.otp.resendCooldown', {
+                          's': cooldown,
+                        })
                       : t('client.onboarding.otp.resend'),
                   style: TextStyle(
                     fontSize: 14,
@@ -1039,7 +1222,10 @@ class _DigitBox extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(KimchiRadius.x2l),
-            borderSide: const BorderSide(color: KimchiColors.primary, width: 1.8),
+            borderSide: const BorderSide(
+              color: KimchiColors.primary,
+              width: 1.8,
+            ),
           ),
         ),
         onChanged: onChanged,
@@ -1135,22 +1321,33 @@ class _DoneStepState extends State<_DoneStep>
                 boxShadow: KimchiShadows.lift,
               ),
               child: ScaleTransition(
-                scale: TweenSequence<double>([
-                  TweenSequenceItem(
-                    tween: Tween(begin: 0.4, end: 1.1),
-                    weight: 60,
-                  ),
-                  TweenSequenceItem(tween: Tween(begin: 1.1, end: 1.0), weight: 40),
-                ]).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOut)),
-                child: const Icon(LucideIcons.check,
-                    size: 40, color: Colors.white),
+                scale: TweenSequence<double>(
+                  [
+                    TweenSequenceItem(
+                      tween: Tween(begin: 0.4, end: 1.1),
+                      weight: 60,
+                    ),
+                    TweenSequenceItem(
+                      tween: Tween(begin: 1.1, end: 1.0),
+                      weight: 40,
+                    ),
+                  ],
+                ).animate(CurvedAnimation(parent: _pop, curve: Curves.easeOut)),
+                child: const Icon(
+                  LucideIcons.check,
+                  size: 40,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        Text(t('client.onboarding.done.title'),
-            style: KimchiTheme.h1, textAlign: TextAlign.center),
+        Text(
+          t('client.onboarding.done.title'),
+          style: KimchiTheme.h1,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 8),
         Text(
           t('client.onboarding.done.body'),
@@ -1160,7 +1357,10 @@ class _DoneStepState extends State<_DoneStep>
         const SizedBox(height: 24),
         const KimchiMark(size: 32),
         const Spacer(),
-        _PrimaryCta(label: t('client.onboarding.done.cta'), onTap: widget.onCta),
+        _PrimaryCta(
+          label: t('client.onboarding.done.cta'),
+          onTap: widget.onCta,
+        ),
         const SizedBox(height: 8),
       ],
     );
