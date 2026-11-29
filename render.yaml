@@ -1,0 +1,29 @@
+# Render Blueprint — déploie l'API Kimchi en un clic.
+# Doc : https://render.com/docs/blueprint-spec
+# Une fois le repo connecté, Render demande les variables `sync: false`
+# (MONGO_URI) — les secrets JWT sont générés automatiquement.
+
+services:
+  - type: web
+    name: kimchi-api
+    runtime: node
+    rootDir: api
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: node dist/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false # chaîne de connexion Atlas — à renseigner dans le dashboard
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_TTL
+        value: 15m
+      - key: REFRESH_TOKEN_TTL_DAYS
+        value: "30"
+      - key: CORS_ORIGINS
+        value: "*" # app Flutter/mobile : toutes origines ; restreindre si web-only

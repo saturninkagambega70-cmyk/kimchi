@@ -29,6 +29,10 @@ cd app && flutter pub get && flutter run \
 Requêtes prêtes à l'emploi : [`docs/api.http`](docs/api.http) (REST Client /
 JetBrains HTTP Client). Healthcheck : `GET /health` à la racine.
 
+**Déploiement** : [`docs/deploy.md`](docs/deploy.md) — MongoDB Atlas + Render
+(blueprint `render.yaml` à la racine, image Docker `api/Dockerfile` en
+alternative).
+
 ## API — table des endpoints
 
 Base `/api/v1`. Format d'erreur unique :
@@ -113,7 +117,9 @@ Sur un système sans `dnf`, installer `libssl3` (Debian/Ubuntu) ou définir
 - [x] `api/` : typecheck clean, tests unitaires + intégration DB verts
 - [x] `docs/api.http` + table des endpoints ci-dessus
 - [ ] Features app restantes + i18n EN + release APK (jalons M3/M4)
-- [ ] Déploiement API (Atlas + hosting) → `API_URL`
+- [ ] Déploiement API (Atlas + hosting) → `API_URL` — prêt à l'emploi :
+      `render.yaml` + `api/Dockerfile` + `docs/deploy.md`, reste à créer les
+      comptes Atlas/Render et renseigner `MONGO_URI`
 
 Voir `AGENTS.md` (règles + état), `docs/design.md` (design M1),
 `docs/plan-migration.md` §6 (reste à faire exhaustif).
