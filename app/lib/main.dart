@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:go_router/go_router.dart';
 
 import 'app/router.dart';
 import 'app/shell_cubit.dart';
 import 'core/i18n/i18n.dart';
+import 'core/i18n/locale_cubit.dart';
 import 'core/layout/kimchi_layout.dart';
 import 'core/theme/app_theme.dart';
 import 'features/account/presentation/bloc/account_bloc.dart';
@@ -36,6 +38,8 @@ Future<void> main() async {
   );
   await I18n.load();
   await configureDependencies();
+  final localeCubit = sl<LocaleCubit>();
+  await localeCubit.load();
   final authBloc = sl<AuthBloc>();
   final cartCubit = sl<CartCubit>();
   final onboarding = sl<OnboardingCubit>();
@@ -59,6 +63,7 @@ Future<void> main() async {
     KimchiApp(
       authBloc: authBloc,
       cartCubit: cartCubit,
+      localeCubit: localeCubit,
       router: createAppRouter(authBloc: authBloc),
     ),
   );
@@ -69,11 +74,13 @@ class KimchiApp extends StatelessWidget {
     super.key,
     required this.authBloc,
     required this.cartCubit,
+    required this.localeCubit,
     required this.router,
   });
 
   final AuthBloc authBloc;
   final CartCubit cartCubit;
+  final LocaleCubit localeCubit;
   final GoRouter router;
 
   @override
@@ -82,6 +89,7 @@ class KimchiApp extends StatelessWidget {
       providers: [
         BlocProvider.value(value: authBloc),
         BlocProvider.value(value: cartCubit),
+        BlocProvider.value(value: localeCubit),
         BlocProvider.value(value: sl<ShellCubit>()),
         BlocProvider.value(value: sl<OnboardingCubit>()),
         BlocProvider.value(value: sl<DeliveryCubit>()),
@@ -97,25 +105,36 @@ class KimchiApp extends StatelessWidget {
         ),
         BlocProvider<CheckoutBloc>(create: (_) => sl<CheckoutBloc>()),
       ],
-      child: PhoneVerificationObserver(
-        child: MaterialApp.router(
-          title: 'Kimchi',
-          debugShowCheckedModeBanner: false,
-          theme: KimchiTheme.light(),
-          scrollBehavior: const KimchiScrollBehavior(),
-          routerConfig: router,
-          builder: (context, child) {
-            final mq = MediaQuery.of(context);
-            final scale = mq.textScaler.clamp(
-              minScaleFactor: 0.85,
-              maxScaleFactor: 1.35,
-            );
-            return MediaQuery(
-              data: mq.copyWith(textScaler: scale),
-              child: child ?? const SizedBox.shrink(),
-            );
-          },
-        ),
+      child: BlocBuilder<LocaleCubit, Locale>(
+        builder: (context, locale) {
+          return PhoneVerificationObserver(
+            child: MaterialApp.router(
+              title: 'Kimchi',
+              debugShowCheckedModeBanner: false,
+              theme: KimchiTheme.light(),
+              locale: locale,
+              supportedLocales: I18n.supportedLocales,
+              localizationsDelegates: const [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              scrollBehavior: const KimchiScrollBehavior(),
+              routerConfig: router,
+              builder: (context, child) {
+                final mq = MediaQuery.of(context);
+                final scale = mq.textScaler.clamp(
+                  minScaleFactor: 0.85,
+                  maxScaleFactor: 1.35,
+                );
+                return MediaQuery(
+                  data: mq.copyWith(textScaler: scale),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }

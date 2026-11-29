@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:intl/intl.dart';
+
 /// Domaine livraison (s04) — portage de `lib/domain/delivery.ts` + haversine.
 /// Fonctions pures : distance → paliers de frais (BR-01) et decision de gate.
 
@@ -83,6 +85,7 @@ DeliveryDecision deliveryDecision({
   return DeliveryDeliverable(feeXof: fee, distanceKm: km);
 }
 
-/// Affichage uniquement (« 4,2 km ») — ne recalcule jamais le palier.
-String formatDistanceKm(double km) =>
-    '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+/// Affichage uniquement (« 4,2 km » FR · « 4.2 km » EN) — ne recalcule jamais
+/// le palier. Le domaine reste pur Dart : `intl` ne dépend pas de Flutter.
+String formatDistanceKm(double km, {String locale = 'fr'}) =>
+    '${NumberFormat.decimalPatternDigits(locale: locale, decimalDigits: 1).format(km)} km';

@@ -17,6 +17,7 @@ import '../../../../widgets/dish_list_item.dart';
 import '../../../../widgets/empty_state.dart';
 import '../../../../widgets/favorite_button.dart';
 import '../../../../widgets/press_scale.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Fiche restaurant — portage de `restaurants/[id]/page.tsx` + `menu-tabs.tsx` :
 /// hero photo immersif avec badges flottants, bouton retour en verre, bandeau
@@ -589,7 +590,7 @@ class _InfoBandState extends State<_InfoBand> {
     final avg = reviewsState.averageStars(restaurant.id);
     final avisValue = avg == null
         ? '—'
-        : '${avg.toStringAsFixed(1).replaceAll('.', ',')} · ${reviews.length}';
+        : '${formatDecimal(avg, decimalDigits: 1)} · ${reviews.length}';
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
       decoration: BoxDecoration(

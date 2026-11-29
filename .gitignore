@@ -10,6 +10,7 @@ dist/
 # Flutter / Dart
 .dart_tool/
 .packages
+.kotlin/
 build/
 .flutter-plugins
 .flutter-plugins-dependencies

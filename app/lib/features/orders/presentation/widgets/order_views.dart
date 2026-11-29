@@ -5,6 +5,7 @@ import '../../../../core/i18n/i18n.dart';
 import '../../../../core/models/models.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Vues de commande partagees — portage de `components/order/*` du web :
 /// status-badge.tsx, checkpoint-timeline.tsx, order-money.tsx (SecuredMoney).
@@ -160,7 +161,7 @@ class CheckpointTimeline extends StatelessWidget {
                           ),
                           if (entry.at != null)
                             Text(
-                              _formatServerDateTime(entry.at!),
+                              formatDateTime(entry.at!),
                               style: KimchiTheme.caption,
                             )
                           else
@@ -180,11 +181,6 @@ class CheckpointTimeline extends StatelessWidget {
     );
   }
 
-  /// Horodatage serveur formate en fr-FR (UTC+0 Ouagadougou, format.ts web).
-  static String _formatServerDateTime(DateTime at) {
-    String two(int v) => v.toString().padLeft(2, '0');
-    return '${two(at.day)}/${two(at.month)}/${at.year} ${two(at.hour)}:${two(at.minute)}';
-  }
 }
 
 /// SecuredMoney — ou se tient le total escrow ; ne revendique jamais un

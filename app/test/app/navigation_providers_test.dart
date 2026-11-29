@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/app/item_routes.dart';
 import 'package:kimchi_client/app/router.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
+import 'package:kimchi_client/core/i18n/locale_cubit.dart';
 import 'package:kimchi_client/core/network/token_storage.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
 import 'package:kimchi_client/features/cart/presentation/bloc/cart_cubit.dart';
@@ -50,6 +51,7 @@ void main() {
       KimchiApp(
         authBloc: auth,
         cartCubit: sl<CartCubit>(),
+        localeCubit: sl<LocaleCubit>(),
         router: createAppRouter(authBloc: auth),
       ),
     );

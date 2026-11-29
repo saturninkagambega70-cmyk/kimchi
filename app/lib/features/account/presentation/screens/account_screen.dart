@@ -30,6 +30,8 @@ import 'partner_signup_screen.dart';
 import '../bloc/account_bloc.dart';
 import '../bloc/account_event.dart';
 import 'addresses_screen.dart';
+import '../../../../core/i18n/locale_cubit.dart';
+import '../../../../core/utils/dates.dart';
 
 /// Compte/Profil — portage de `account/page.tsx` : identite, favoris, historique,
 /// adresses, paiement, langue, reglages. Invite d'abord (BR-09).
@@ -43,6 +45,7 @@ class AccountScreen extends StatelessWidget {
     final ordersState = context.watch<OrdersBloc>().state;
     final authState = context.watch<AuthBloc>().state;
     final shell = context.watch<ShellCubit>();
+    final locale = context.watch<LocaleCubit>().state;
 
     // AuthBloc fait foi pour la session (invité, rôle, logout). AccountBloc
     // fournit uniquement le nom saisi localement et les adresses scopées.
@@ -248,7 +251,7 @@ class AccountScreen extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text(
-                                  _shortDate(order.placedAt),
+                                  formatMonthDay(order.placedAt),
                                   style: KimchiTheme.caption,
                                 ),
                               ),
@@ -313,7 +316,8 @@ class AccountScreen extends StatelessWidget {
                   _ValueTile(
                     icon: LucideIcons.languages,
                     label: t('account.language'),
-                    value: t('account.currentLanguage'),
+                    value: _languageLabel(locale),
+                    onTap: () => _showLanguagePicker(context),
                   ),
                 ],
               ),
@@ -443,22 +447,110 @@ class AccountScreen extends StatelessWidget {
     );
   }
 
-  static String _shortDate(DateTime at) {
-    const months = [
-      'janv.',
-      'févr.',
-      'mars',
-      'avr.',
-      'mai',
-      'juin',
-      'juil.',
-      'août',
-      'sept.',
-      'oct.',
-      'nov.',
-      'déc.',
-    ];
-    return '${at.day} ${months[at.month - 1]}';
+  static String _languageLabel(Locale locale) => switch (locale.languageCode) {
+    'en' => t('account.languageEnglish'),
+    _ => t('account.languageFrench'),
+  };
+
+  /// Selecteur FR/EN — la preference est persistee par LocaleCubit et
+  /// MaterialApp reconstruit tout l'arbre avec la nouvelle langue.
+  static Future<void> _showLanguagePicker(BuildContext context) async {
+    final cubit = context.read<LocaleCubit>();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: KimchiColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(KimchiRadius.x3l),
+        ),
+      ),
+      builder: (sheetContext) {
+        final current = context.read<LocaleCubit>().state;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(t('account.languagePickerTitle'), style: KimchiTheme.h3),
+                const SizedBox(height: 4),
+                Text(t('account.languagePickerHint'), style: KimchiTheme.caption),
+                const SizedBox(height: 14),
+                _LanguageOption(
+                  label: t('account.languageFrench'),
+                  selected: current.languageCode == 'fr',
+                  onTap: () {
+                    cubit.setLocale(const Locale('fr'));
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+                const SizedBox(height: 8),
+                _LanguageOption(
+                  label: t('account.languageEnglish'),
+                  selected: current.languageCode == 'en',
+                  onTap: () {
+                    cubit.setLocale(const Locale('en'));
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LanguageOption extends StatelessWidget {
+  const _LanguageOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return PressScale(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected
+              ? KimchiColors.sand.withValues(alpha: 0.45)
+              : KimchiColors.ivory,
+          borderRadius: BorderRadius.circular(KimchiRadius.lg),
+          border: Border.all(
+            color: selected ? KimchiColors.primary : KimchiColors.sandStrong,
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: KimchiColors.ink,
+                ),
+              ),
+            ),
+            if (selected)
+              const Icon(
+                LucideIcons.check,
+                size: 18,
+                color: KimchiColors.primary,
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -994,16 +1086,18 @@ class _ValueTile extends StatelessWidget {
     required this.label,
     required this.value,
     this.subValue,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
   final String value;
   final String? subValue;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
@@ -1049,9 +1143,19 @@ class _ValueTile extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null) ...[
+            const SizedBox(width: 6),
+            const Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: KimchiColors.inkSoft,
+            ),
+          ],
         ],
       ),
     );
+    if (onTap == null) return content;
+    return PressScale(onTap: onTap!, child: content);
   }
 }
 
