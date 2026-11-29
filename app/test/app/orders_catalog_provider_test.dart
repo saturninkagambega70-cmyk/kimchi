@@ -6,12 +6,12 @@ import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/network/token_storage.dart';
 import 'package:kimchi_client/core/utils/money.dart';
 import 'package:kimchi_client/features/auth/presentation/bloc/auth_bloc.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
-import 'package:kimchi_client/features/cart/cart_editor.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
+import 'package:kimchi_client/features/cart/presentation/widgets/cart_editor.dart';
 import 'package:kimchi_client/features/catalog/domain/entities/catalog_entities.dart';
-import 'package:kimchi_client/features/checkout/confirm/confirm_tunnel.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/confirm_tunnel.dart';
 import 'package:kimchi_client/features/onboarding/presentation/bloc/onboarding_cubit.dart';
-import 'package:kimchi_client/features/orders/orders_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/orders_screen.dart';
 import 'package:kimchi_client/injection.dart';
 import 'package:kimchi_client/main.dart' show KimchiApp;
 

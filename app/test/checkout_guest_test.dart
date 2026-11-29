@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
-import 'package:kimchi_client/features/checkout/checkout_flow.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
+import 'package:kimchi_client/features/checkout/presentation/screens/checkout_flow.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/checkout_bloc.dart';
 
 import 'support/api_json_fakes.dart' as api;

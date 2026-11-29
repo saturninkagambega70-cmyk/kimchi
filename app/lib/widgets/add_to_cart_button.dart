@@ -5,7 +5,7 @@ import '../core/theme/kimchi_icons.dart';
 import '../core/i18n/i18n.dart';
 import '../core/models/models.dart';
 import '../core/theme/app_theme.dart';
-import '../features/cart/cart.dart';
+import '../features/cart/presentation/cart.dart';
 import 'press_scale.dart';
 
 /// Bouton d'ajout au panier unifie — design system Kimchi :

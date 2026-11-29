@@ -1,10 +1,10 @@
-import '../../core/models/models.dart' hide CartLine;
-import 'domain/entities/cart_line.dart';
+import '../../../core/models/models.dart' hide CartLine;
+import '../domain/entities/cart_line.dart';
 
-export 'data/cart_storage.dart';
-export 'domain/entities/cart_line.dart';
-export 'domain/repositories/cart_storage.dart';
-export 'presentation/bloc/cart_cubit.dart';
+export '../data/cart_storage.dart';
+export '../domain/entities/cart_line.dart';
+export '../domain/repositories/cart_storage.dart';
+export 'bloc/cart_cubit.dart';
 
 /// Pont explicite entre le plat du catalogue historique et la ligne du panier.
 /// Les prix envoyés à l'API sont toujours recalculés côté serveur.

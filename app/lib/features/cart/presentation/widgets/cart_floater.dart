@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../app/shell_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import 'cart.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/press_scale.dart';
-import '../../app/navigation.dart';
+import '../../../../app/shell_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../cart.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../app/navigation.dart';
 
 /// CartFloater — popup flottante glassmorphism au-dessus du dock — portage de
 /// `cart-floater.tsx`. Mene a l'onglet Commandes (le panier y est le brouillon).

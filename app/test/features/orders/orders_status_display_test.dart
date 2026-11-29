@@ -5,12 +5,12 @@ import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/models/models.dart' as legacy;
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/orders/domain/entities/order.dart';
-import 'package:kimchi_client/features/orders/order_detail_screen.dart';
-import 'package:kimchi_client/features/orders/orders_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/order_detail_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/orders_screen.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/order_detail_bloc.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/orders_bloc.dart';
 import 'package:kimchi_client/features/orders/presentation/order_view_adapters.dart';
-import 'package:kimchi_client/features/orders/widgets/order_views.dart';
+import 'package:kimchi_client/features/orders/presentation/widgets/order_views.dart';
 
 import '../../support/app_harness.dart';
 import '../../support/orders_fakes.dart';

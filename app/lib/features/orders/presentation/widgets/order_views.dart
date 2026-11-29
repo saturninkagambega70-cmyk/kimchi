@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../../core/i18n/i18n.dart';
-import '../../../core/models/models.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/money.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/models/models.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
 
 /// Vues de commande partagees — portage de `components/order/*` du web :
 /// status-badge.tsx, checkpoint-timeline.tsx, order-money.tsx (SecuredMoney).

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
-import '../../core/domain/delivery.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/theme/app_theme.dart';
-import '../checkout/confirm/tile_config.dart';
+import '../../../../core/domain/delivery.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../checkout/presentation/widgets/tile_config.dart';
 
 /// Capture du pin sur fond de carte OSM (phase test : tuiles en ligne,
 /// voir [TileConfig]).

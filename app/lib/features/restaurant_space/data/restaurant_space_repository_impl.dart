@@ -1,5 +1,5 @@
 import '../../../core/error/errors.dart';
-import '../../../features/orders/domain/entities/order.dart';
+import '../../orders/domain/entities/order.dart';
 import '../domain/entities/restaurant_operation.dart';
 import '../domain/repositories/restaurant_space_repository.dart';
 import 'restaurant_space_remote_data_source.dart';

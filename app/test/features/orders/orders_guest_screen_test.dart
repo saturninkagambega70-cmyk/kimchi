@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
-import 'package:kimchi_client/features/orders/orders_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/orders_screen.dart';
 import 'package:kimchi_client/features/orders/presentation/bloc/orders_bloc.dart';
 
 import '../../support/app_harness.dart';

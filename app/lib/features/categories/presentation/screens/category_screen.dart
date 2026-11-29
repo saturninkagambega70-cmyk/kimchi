@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/data/menu_browse.dart';
-import '../../core/i18n/i18n.dart';
-import '../../app/navigation.dart';
-import '../../core/theme/app_theme.dart';
-import '../../widgets/category_icon.dart';
-import '../../widgets/dish_list_item.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/stagger.dart';
+import '../../../../core/data/menu_browse.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../app/navigation.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/category_icon.dart';
+import '../../../../widgets/dish_list_item.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/stagger.dart';
 
 /// Ecran categorie — portage de `categories/[slug]/` : plats de la zone
 /// classes par sous-categorie, empty state honnete sinon.

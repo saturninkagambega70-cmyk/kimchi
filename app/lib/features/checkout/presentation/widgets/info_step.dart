@@ -1,24 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../../app/navigation.dart';
-import '../../../core/domain/delivery.dart';
-import '../../../core/i18n/i18n.dart';
-import '../../../core/location/location_picker.dart';
-import '../../../core/location/location_service.dart';
-import '../../../core/models/models.dart' hide CartLine;
-import '../../cart/cart.dart';
-import '../../catalog/domain/entities/catalog_entities.dart';
-import '../../catalog/presentation/bloc/catalog_bloc.dart';
-import '../../catalog/presentation/catalog_ui.dart';
-import '../presentation/bloc/delivery_cubit.dart'
-    show DeliveryCubit, FulfillmentMode;
-import '../../../core/theme/app_theme.dart';
-import '../../../core/utils/money.dart';
-import '../../../widgets/press_scale.dart';
-import '../../../widgets/restaurant_card.dart';
-import 'address_map_screen.dart';
+import '../../../../app/navigation.dart';
+import '../../../../core/domain/delivery.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/location/location_picker.dart';
+import '../../../../core/location/location_service.dart';
+import '../../../../core/models/models.dart' hide CartLine;
+import '../../../cart/presentation/cart.dart';
+import '../../../catalog/domain/entities/catalog_entities.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../bloc/delivery_cubit.dart' show DeliveryCubit, FulfillmentMode;
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/restaurant_card.dart';
+import '../screens/address_map_screen.dart';
 import 'checkout_widgets.dart';
 
 /// Etape Infos du tunnel de confirmation (multi-restos) — par groupe :

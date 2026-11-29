@@ -1,26 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../app/item_routes.dart';
-import '../../app/navigation.dart';
-import '../catalog/presentation/bloc/search_bloc.dart';
-import '../catalog/presentation/bloc/search_event.dart';
-import '../catalog/presentation/bloc/search_state.dart';
-import '../catalog/presentation/catalog_ui.dart';
-import '../../core/data/menu_browse.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/layout/kimchi_layout.dart';
-import '../../core/models/models.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/category_icon.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/favorite_button.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/restaurant_card.dart';
-import '../../widgets/stagger.dart';
-import '../categories/category_screen.dart';
+import '../../../../app/item_routes.dart';
+import '../../../../app/navigation.dart';
+import '../../../catalog/presentation/bloc/search_bloc.dart';
+import '../../../catalog/presentation/bloc/search_event.dart';
+import '../../../catalog/presentation/bloc/search_state.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../../core/data/menu_browse.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/layout/kimchi_layout.dart';
+import '../../../../core/models/models.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/category_icon.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/favorite_button.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/restaurant_card.dart';
+import '../../../../widgets/stagger.dart';
+import '../../../categories/presentation/screens/category_screen.dart';
 
 /// Recherche — portage de `search/page.tsx` : recherche zone-scoped restaurants
 /// + plats. Requete vide → pills de types specifiques (jamais Plats/Boissons

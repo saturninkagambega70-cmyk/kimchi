@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/onboarding/onboarding_flow.dart';
+import 'package:kimchi_client/features/onboarding/presentation/screens/onboarding_flow.dart';
 
 import 'support/app_harness.dart';
 

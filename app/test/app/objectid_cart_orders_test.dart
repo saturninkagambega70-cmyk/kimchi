@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
 import 'package:kimchi_client/core/utils/money.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
 import 'package:kimchi_client/features/catalog/domain/entities/catalog_entities.dart';
 import 'package:kimchi_client/features/catalog/presentation/bloc/catalog_bloc.dart';
 import 'package:kimchi_client/features/catalog/presentation/bloc/catalog_event.dart';
-import 'package:kimchi_client/features/orders/orders_screen.dart';
+import 'package:kimchi_client/features/orders/presentation/screens/orders_screen.dart';
 
 import '../support/api_json_fakes.dart';
 import '../support/app_harness.dart';

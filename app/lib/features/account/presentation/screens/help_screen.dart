@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/i18n/i18n.dart';
-import '../../core/theme/app_theme.dart';
-import '../../widgets/press_scale.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../widgets/press_scale.dart';
 import 'partner_signup_screen.dart';
 
 /// Aide — portage de `account/aide/page.tsx` : les reponses utiles, sans

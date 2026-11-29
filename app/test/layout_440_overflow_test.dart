@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kimchi_client/app/client_shell.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
-import 'package:kimchi_client/features/categories/category_screen.dart';
-import 'package:kimchi_client/features/home/home_screen.dart';
-import 'package:kimchi_client/features/restaurant/restaurant_screen.dart';
-import 'package:kimchi_client/features/search/search_screen.dart';
+import 'package:kimchi_client/features/categories/presentation/screens/category_screen.dart';
+import 'package:kimchi_client/features/home/presentation/screens/home_screen.dart';
+import 'package:kimchi_client/features/restaurant/presentation/screens/restaurant_screen.dart';
+import 'package:kimchi_client/features/search/presentation/screens/search_screen.dart';
 
 import 'support/app_harness.dart';
 

@@ -7,7 +7,7 @@ import 'package:kimchi_client/features/account/data/profile_storage.dart';
 import 'package:kimchi_client/features/account/presentation/bloc/account_bloc.dart';
 import 'package:kimchi_client/features/account/presentation/bloc/account_event.dart';
 import 'package:kimchi_client/features/account/presentation/bloc/account_state.dart';
-import 'package:kimchi_client/features/cart/cart.dart';
+import 'package:kimchi_client/features/cart/presentation/cart.dart';
 import 'package:kimchi_client/features/checkout/presentation/bloc/delivery_cubit.dart';
 
 import 'support/app_harness.dart';

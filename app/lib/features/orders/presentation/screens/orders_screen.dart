@@ -1,30 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/kimchi_icons.dart';
+import '../../../../core/theme/kimchi_icons.dart';
 
-import '../../core/error/errors.dart';
-import '../../core/i18n/i18n.dart';
-import '../../core/layout/kimchi_layout.dart';
-import '../../app/detail_pages.dart';
-import '../../app/navigation.dart';
-import '../auth/presentation/bloc/auth_bloc.dart';
-import '../auth/presentation/bloc/auth_state.dart';
-import '../catalog/domain/entities/catalog_entities.dart';
-import '../catalog/presentation/bloc/catalog_bloc.dart';
-import '../catalog/presentation/catalog_ui.dart';
-import '../checkout/presentation/bloc/delivery_cubit.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/ids.dart';
-import '../../core/utils/money.dart';
-import '../../widgets/empty_state.dart';
-import '../../widgets/press_scale.dart';
-import '../../widgets/stagger.dart';
-import '../cart/cart.dart';
-import '../cart/cart_editor.dart';
-import 'domain/entities/order.dart';
-import 'presentation/bloc/orders_bloc.dart';
-import 'presentation/order_view_adapters.dart';
-import 'widgets/order_views.dart';
+import '../../../../core/error/errors.dart';
+import '../../../../core/i18n/i18n.dart';
+import '../../../../core/layout/kimchi_layout.dart';
+import '../../../../app/detail_pages.dart';
+import '../../../../app/navigation.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
+import '../../../catalog/domain/entities/catalog_entities.dart';
+import '../../../catalog/presentation/bloc/catalog_bloc.dart';
+import '../../../catalog/presentation/catalog_ui.dart';
+import '../../../checkout/presentation/bloc/delivery_cubit.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/ids.dart';
+import '../../../../core/utils/money.dart';
+import '../../../../widgets/empty_state.dart';
+import '../../../../widgets/press_scale.dart';
+import '../../../../widgets/stagger.dart';
+import '../../../cart/presentation/cart.dart';
+import '../../../cart/presentation/widgets/cart_editor.dart';
+import '../../domain/entities/order.dart';
+import '../bloc/orders_bloc.dart';
+import '../order_view_adapters.dart';
+import '../widgets/order_views.dart';
 
 /// Commandes en 2 étapes quand le panier est rempli : 1. édition (ajouter /
 /// enlever / supprimer), 2. récapitulatif final + commande. Puis historique.
