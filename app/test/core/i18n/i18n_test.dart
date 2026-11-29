@@ -38,12 +38,12 @@ void main() {
   });
 
   test('en.json est une traduction complete de fr.json', () async {
-    final fr = jsonDecode(
-      await rootBundle.loadString('assets/i18n/fr.json'),
-    ) as Map<String, dynamic>;
-    final en = jsonDecode(
-      await rootBundle.loadString('assets/i18n/en.json'),
-    ) as Map<String, dynamic>;
+    final fr =
+        jsonDecode(await rootBundle.loadString('assets/i18n/fr.json'))
+            as Map<String, dynamic>;
+    final en =
+        jsonDecode(await rootBundle.loadString('assets/i18n/en.json'))
+            as Map<String, dynamic>;
 
     final frLeaves = _leaves(fr);
     final enLeaves = _leaves(en);
@@ -55,7 +55,11 @@ void main() {
         _placeholders(frLeaves[key]!),
         reason: 'placeholders differents pour $key',
       );
-      expect(enLeaves[key]!.trim(), isNotEmpty, reason: 'traduction vide: $key');
+      expect(
+        enLeaves[key]!.trim(),
+        isNotEmpty,
+        reason: 'traduction vide: $key',
+      );
     }
   });
 

@@ -99,7 +99,9 @@ void main() {
     await harness.dispose();
   });
 
-  testWidgets('langue : le selecteur bascule FR → EN en direct', (tester) async {
+  testWidgets('langue : le selecteur bascule FR → EN en direct', (
+    tester,
+  ) async {
     final harness = await _pumpAccount(tester);
     expect(find.text('Français'), findsOneWidget);
 

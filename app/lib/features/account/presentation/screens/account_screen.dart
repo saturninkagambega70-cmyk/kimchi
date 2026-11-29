@@ -475,7 +475,10 @@ class AccountScreen extends StatelessWidget {
               children: [
                 Text(t('account.languagePickerTitle'), style: KimchiTheme.h3),
                 const SizedBox(height: 4),
-                Text(t('account.languagePickerHint'), style: KimchiTheme.caption),
+                Text(
+                  t('account.languagePickerHint'),
+                  style: KimchiTheme.caption,
+                ),
                 const SizedBox(height: 14),
                 _LanguageOption(
                   label: t('account.languageFrench'),

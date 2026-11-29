@@ -274,7 +274,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
       ),
     );
   }
-
 }
 
 /// Étape 2 — récapitulatif final : lignes, sous-total, Commander (gate

@@ -14,10 +14,7 @@ import 'package:intl/intl.dart';
 ///
 /// Usage : `t('client.home.title')` et `t('client.card.prep', {'min': 20})`.
 class I18n {
-  static const List<Locale> supportedLocales = [
-    Locale('fr'),
-    Locale('en'),
-  ];
+  static const List<Locale> supportedLocales = [Locale('fr'), Locale('en')];
 
   static final Map<String, Map<String, dynamic>> _catalogs = {};
   static Locale _locale = const Locale('fr');

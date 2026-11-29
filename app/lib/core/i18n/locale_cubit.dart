@@ -8,10 +8,8 @@ import 'locale_storage.dart';
 /// demarrage puis persistee a chaque changement ; `MaterialApp` ecoute ce
 /// cubit pour reconstruire tout l'arbre avec la nouvelle langue.
 class LocaleCubit extends Cubit<Locale> {
-  LocaleCubit({
-    required this.storage,
-    Locale initial = const Locale('fr'),
-  }) : super(_supported(initial) ?? const Locale('fr'));
+  LocaleCubit({required this.storage, Locale initial = const Locale('fr')})
+    : super(_supported(initial) ?? const Locale('fr'));
 
   final LocaleStorage storage;
 

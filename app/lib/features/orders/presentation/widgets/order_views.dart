@@ -180,7 +180,6 @@ class CheckpointTimeline extends StatelessWidget {
       ),
     );
   }
-
 }
 
 /// SecuredMoney — ou se tient le total escrow ; ne revendique jamais un

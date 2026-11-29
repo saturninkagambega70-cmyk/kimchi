@@ -377,5 +377,3 @@ String _actionLabelKey(OrderStatus next) => switch (next) {
   OrderStatus.ready => 'restaurant.orders.actions.ready',
   _ => 'restaurant.orders.actions.saving',
 };
-
-

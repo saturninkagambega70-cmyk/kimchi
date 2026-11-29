@@ -249,8 +249,7 @@ class AppHarness {
     String? displayName,
     LocaleCubit? locale,
   }) : cart = cart ?? CartCubit(storage: InMemoryCartStorage()),
-       locale =
-           locale ?? LocaleCubit(storage: InMemoryLocaleStorage()),
+       locale = locale ?? LocaleCubit(storage: InMemoryLocaleStorage()),
        auth =
            auth ??
            TestAuthBloc(

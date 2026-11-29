@@ -284,8 +284,7 @@ ProfileStorage _defaultProfileStorage(SharedPreferences? prefs) => prefs != null
     ? SharedPreferencesProfileStorage(prefs)
     : InMemoryProfileStorage();
 
-LocaleStorage _defaultLocaleStorage(SharedPreferences? prefs) =>
-    prefs != null
+LocaleStorage _defaultLocaleStorage(SharedPreferences? prefs) => prefs != null
     ? SharedPreferencesLocaleStorage(prefs)
     : InMemoryLocaleStorage();
 
