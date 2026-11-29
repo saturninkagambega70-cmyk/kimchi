@@ -126,17 +126,6 @@ Sur un système sans `dnf`, installer `libssl3` (Debian/Ubuntu) ou définir
 `KIMCHI_MONGO_LIB_DIR` vers un dossier contenant `libcrypto.so.3` et
 `libssl.so.3`.
 
-## Comptes de test (API déployée)
-
-`cd api && MONGO_URI=<atlas> npm run seed` est idempotent et crée zones,
-restaurants (Chez Awa / Le Baobab), menus et comptes par rôle :
-
-| Rôle | Email | Mot de passe |
-|---|---|---|
-| restaurant | `chezawa@kimchi.bf` | `Resto1234!` |
-| admin | `admin@kimchi.bf` | `Admin1234!` |
-| customer | inscription libre dans l'app (`/auth/register`) | — |
-
 ## État
 
 - [x] `app/` : UI Kimchi complète (ex-Ribo), `flutter analyze` clean
@@ -145,6 +134,7 @@ restaurants (Chez Awa / Le Baobab), menus et comptes par rôle :
 - [x] `api/` : typecheck clean, tests unitaires + intégration DB verts
 - [x] `docs/api.http` + table des endpoints ci-dessus
 - [x] `docs/design.pdf` (8 pages, généré depuis `docs/design.md`) — jalon M1
+- [x] `docs/report.pdf` (brouillon 5 pages, `docs/report.md`) — jalon M4
 - [x] Comptes de test des 3 rôles sur l'API déployée (issue #10)
 - [x] i18n EN : `assets/i18n/en.json` complet, switch FR/EN persistant dans
       **Profil → Langue**, dates/montants/distance localisés via `intl`
