@@ -16,10 +16,12 @@ import {
 } from "../../middleware/validate.js";
 
 export const socialRouter = Router();
-socialRouter.use(requireAuth, requireRole("customer"));
+// Garde par route : ce router est monté sous `/api/v1`, donc un `use` global
+// s'appliquerait AUSSI aux routes admin/partner montées ensuite (403 à tort).
+const customer = [requireAuth, requireRole("customer")] as const;
 
 // ── Favoris ──────────────────────────────────────────────────────────────
-socialRouter.get("/favorites", async (req, res, next) => {
+socialRouter.get("/favorites", ...customer, async (req, res, next) => {
   try {
     const data = await Favorite.find({ userId: req.auth!.sub }).lean();
     res.json({ data });
@@ -33,7 +35,7 @@ const favSchema = z.object({
   message: "Exactement un de restaurantId / menuItemId",
 });
 
-socialRouter.post("/favorites", validate(bodySchema(favSchema)), async (req, res, next) => {
+socialRouter.post("/favorites", ...customer, validate(bodySchema(favSchema)), async (req, res, next) => {
   try {
     const body = validated<ValidatedBody<z.infer<typeof favSchema>>>(req).body;
     const target = body.restaurantId
@@ -52,7 +54,7 @@ const favoriteParams = z
   .object({ type: z.enum(["restaurant", "item"]), id: objectIdSchema })
   .strict();
 
-socialRouter.delete("/favorites/:type/:id", validate(paramsSchema(favoriteParams)), async (req, res, next) => {
+socialRouter.delete("/favorites/:type/:id", ...customer, validate(paramsSchema(favoriteParams)), async (req, res, next) => {
   try {
     const { type, id } = validated<ValidatedParams<z.infer<typeof favoriteParams>>>(req).params;
     const field = type === "restaurant" ? "restaurantId" : "menuItemId";
@@ -63,7 +65,7 @@ socialRouter.delete("/favorites/:type/:id", validate(paramsSchema(favoriteParams
 });
 
 // ── Adresses ─────────────────────────────────────────────────────────────
-socialRouter.get("/addresses", async (req, res, next) => {
+socialRouter.get("/addresses", ...customer, async (req, res, next) => {
   try {
     res.json({ data: await Address.find({ userId: req.auth!.sub }).sort({ createdAt: 1 }).lean() });
   } catch (err) { next(err); }
@@ -77,7 +79,7 @@ const addressSchema = z.object({
   lng: z.number().min(-180).max(180).optional(),
 }).strict();
 
-socialRouter.post("/addresses", validate(bodySchema(addressSchema)), async (req, res, next) => {
+socialRouter.post("/addresses", ...customer, validate(bodySchema(addressSchema)), async (req, res, next) => {
   try {
     const body = validated<ValidatedBody<z.infer<typeof addressSchema>>>(req).body;
     const doc = await Address.create({ userId: new Types.ObjectId(req.auth!.sub), ...body });
@@ -87,7 +89,7 @@ socialRouter.post("/addresses", validate(bodySchema(addressSchema)), async (req,
 
 const addressParams = z.object({ id: objectIdSchema }).strict();
 
-socialRouter.delete("/addresses/:id", validate(paramsSchema(addressParams)), async (req, res, next) => {
+socialRouter.delete("/addresses/:id", ...customer, validate(paramsSchema(addressParams)), async (req, res, next) => {
   try {
     const { id } = validated<ValidatedParams<z.infer<typeof addressParams>>>(req).params;
     const r = await Address.deleteOne({ _id: new Types.ObjectId(id), userId: req.auth!.sub });

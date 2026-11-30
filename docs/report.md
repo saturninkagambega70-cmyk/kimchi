@@ -24,10 +24,22 @@ Objectifs du projet book couverts :
 ## 2. Produit et parcours
 
 Le visiteur choisit une zone, parcourt les restaurants ouverts, recherche un
-plat, consulte le menu par catégories et compose un panier. Le compte est
-demandé seulement pour commander et suivre ; les inscriptions clientes sont
-libres. Le tunnel de commande enchaîne adresse → contact → paiement (espèces /
-mobile money **simulé et marqué démo**) → confirmation.
+plat, consulte le menu par catégories et compose un panier : cette navigation
+est **publique**. Deux parcours de commande sont valides et documentés :
+
+1. créer son compte puis commander (`POST /auth/register` puis `POST /orders`
+   avec Bearer JWT) ;
+2. commander d'abord en invité (`POST /orders/guest`, public, avec `contactName`
+   et `contactPhone` obligatoires), recevoir un jeton opaque `X-Guest-Token`
+   (hashé côté serveur) pour suivre (`GET /orders/guest/:id`) et annuler
+   (`POST /orders/guest/:id/cancel`), puis créer un compte et rattacher ces
+   commandes avec `POST /auth/claim` (Bearer + `{guestTokens:[...]}`).
+
+Le compte reste nécessaire pour les favoris, les adresses, les notations et
+pour retrouver tout l'historique après récupération. Les inscriptions clientes
+sont libres. Le tunnel de commande enchaîne adresse → contact → paiement
+(espèces / mobile money **simulé et marqué démo**) → confirmation ; les prix
+sont toujours recalculés côté serveur depuis `menuItems`.
 
 Le suivi repose sur des checkpoints horodatés réels renvoyés par l'API :
 `placed → accepted → preparing → ready → picked_up → delivered`, avec
@@ -72,6 +84,9 @@ fait avancer les statuts ; l'espace admin affiche compteurs et CA livré.
   ne pas révéler son existence.
 - Prix des commandes **recalculés serveur** depuis `menuItems` ; la machine à
   états pure `canTransition()` est le seul chemin de changement de statut.
+- Le jeton de commande invité `X-Guest-Token` est opaque et **hashé côté
+  serveur** : il n'autorise que le suivi et l'annulation de la commande
+  invitée, jamais l'accès au compte d'autrui.
 
 ## 5. Fonctionnalités avancées
 
@@ -149,11 +164,12 @@ Base `/api/v1` ; `/health` à la racine. Liste : `{ data, meta }`.
 
 | Domaine | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/claim` (récupération des commandes invitées) |
 | Catalogue | `GET /zones`, `GET /restaurants`, `GET /restaurants/:id` |
 | Restaurant | `PATCH /restaurants/:id`, CRUD `/menu/categories`, `/menu/items` |
 | Social | `GET/POST/DELETE /favorites`, `/addresses` |
-| Commandes | `POST /orders`, `GET /orders`, `GET /orders/:id`, `PATCH /:id/status`, `POST /:id/cancel`, `POST /:id/rating` |
+| Commandes | `POST /orders` (compte, Bearer), `GET /orders`, `GET /orders/:id`, `PATCH /:id/status`, `POST /:id/cancel`, `POST /:id/rating` |
+| Commandes invitées | `POST /orders/guest`, `GET /orders/guest/:id`, `POST /orders/guest/:id/cancel` (jeton opaque `X-Guest-Token`) |
 | Admin | `GET /admin/overview`, `PATCH /admin/restaurants/:id` |
 
 ## 11. Jeu de tests et CI

@@ -96,9 +96,32 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
     while (tester.takeException() != null) {}
     return harness;
   }
+
+  testWidgets('ouverture : point GPS visible sans tap, repère intact', (
+    tester,
+  ) async {
+    final location = FakeLocationService();
+    final harness = await pumpMap(tester, location: location);
+
+    // Lecture automatique, mais aucun message d'erreur ni déplacement du
+    // repère : le GPS est informatif, le choix de livraison reste explicite.
+    expect(location.positionCalls, 1);
+    expect(find.text(t('client.location.gpsDenied')), findsNothing);
+    final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+    expect(layer.markers, hasLength(2));
+    expect(layer.markers.first.point, const LatLng(12.35, -1.51));
+    expect(layer.markers.last.point, const LatLng(12.3612, -1.5244));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      isEmpty,
+    );
+    while (tester.takeException() != null) {}
+    await harness.dispose();
+  });
 
   testWidgets('« Ma position » : service mocké, marqueur et repère déplacés', (
     tester,
@@ -106,14 +129,15 @@ void main() {
     final location = FakeLocationService();
     final harness = await pumpMap(tester, location: location);
 
-    final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
-    expect(layer.markers.single.point, const LatLng(12.35, -1.51));
+    final initial = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
+    expect(initial.markers, hasLength(2));
+    expect(initial.markers.first.point, const LatLng(12.35, -1.51));
 
     await tester.tap(find.text(t('client.location.myPosition')));
     await tester.pumpAndSettle();
 
-    expect(location.permissionCalls, 1);
-    expect(location.positionCalls, 1);
+    expect(location.permissionCalls, 2);
+    expect(location.positionCalls, 2);
     final updated = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
     // Repère de livraison rouge + point GPS bleu, tous deux sur la position.
     expect(updated.markers, hasLength(2));
@@ -138,10 +162,14 @@ void main() {
       );
       final harness = await pumpMap(tester, location: location);
 
+      // La lecture automatique à l'ouverture reste silencieuse.
+      expect(location.requestCalls, 1);
+      expect(find.text(t('client.location.gpsDenied')), findsNothing);
+
       await tester.tap(find.text(t('client.location.myPosition')));
       await tester.pumpAndSettle();
 
-      expect(location.requestCalls, 1);
+      expect(location.requestCalls, 2);
       expect(location.positionCalls, 0);
       expect(find.text(t('client.location.gpsDenied')), findsOneWidget);
       final layer = tester.widget<MarkerLayer>(find.byType(MarkerLayer));
@@ -198,7 +226,7 @@ void main() {
       await tester.tap(find.text(t('client.location.myPosition')));
       await tester.pumpAndSettle();
 
-      expect(location.positionCalls, 1);
+      expect(location.positionCalls, 2);
       // Bannière hors-zone absente, bouton de confirmation pleinement actif.
       expect(find.text(t('client.location.outOfZone')), findsNothing);
       final confirm = find.text(t('client.address.confirm_position'));

@@ -68,6 +68,22 @@ flutter analyze && flutter test # analyze DOIT rester clean (CI l'exige)
 - Feature avancée livrée : **i18n FR/EN** (`fr.json` source, `en.json` complet,
   switch runtime persistant via `LocaleCubit`, formats `intl` — voir `core/i18n/`).
 - Interdits : backend-as-a-service pour les données, state management autre que BLoC/Cubit, code inexplicable.
+- **Checkout invité — décision figée (NON NÉGOCIABLE)** : DEUX parcours sont
+  valides et documentés à l'identique partout : (a) créer son compte avant de
+  commander (`POST /orders`, Bearer JWT) ; (b) commander d'abord en invité
+  (`POST /orders/guest`, public, `contactName` + `contactPhone` obligatoires,
+  jeton opaque `X-Guest-Token` pour suivre `GET /orders/guest/:id` et annuler
+  `POST /orders/guest/:id/cancel`), puis créer un compte et rattacher ces
+  commandes avec `POST /auth/claim` (Bearer + `{guestTokens:[...]}`). Le jeton
+  invité est opaque et **hashé côté serveur**, jamais stocké en clair. Le
+  compte reste nécessaire pour favoris, adresses, notations et pour retrouver
+  tout l'historique après récupération ; la navigation publique du catalogue
+  et des menus reste ouverte à tous. Jamais de faux compte, jamais de faux
+  statut ni de faux GPS ; prix toujours recalculés côté serveur. **Ne pas
+  réintroduire de texte disant que l'invité ne peut pas commander** (ni que le
+  compte serait obligatoire pour commander). La même vérité doit rester
+  identique entre `docs/design.md`, `README.md`, `docs/report.md`, les
+  catalogues `app/assets/i18n/fr.json` et `en.json`, et le code.
 
 ## Pièges connus
 

@@ -10,6 +10,7 @@ import {
   type AccessTokenPayload,
 } from "./tokens.js";
 import type { LoginInput, RegisterInput } from "./auth.dto.js";
+import { claimGuestOrders as claimOrders } from "../orders/order.service.js";
 
 export interface AuthTokens {
   accessToken: string;
@@ -56,7 +57,9 @@ export async function register(input: RegisterInput, userAgent?: string) {
     passwordHash,
     name: input.name,
     ...(input.phone ? { phone: input.phone } : {}),
-    role: input.role ?? "customer",
+    // Rôle toujours imposé côté serveur : le body public ne peut pas
+    // promouvoir un compte en restaurant/admin (voir partner-requests).
+    role: "customer",
   });
   const tokens = issueTokens(user);
   await createSession(user._id, tokens.refreshToken, userAgent);
@@ -128,6 +131,11 @@ export async function logoutAll(userId: string) {
     { userId, revokedAt: null },
     { $set: { revokedAt: new Date() } },
   );
+}
+
+// Récupère les commandes passées en invité au moment de la création du compte.
+export async function claimGuestOrdersForUser(userId: string, guestTokens: string[]) {
+  return claimOrders(userId, guestTokens);
 }
 
 // Middleware helpers

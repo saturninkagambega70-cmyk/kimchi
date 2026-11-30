@@ -21,6 +21,8 @@ export interface IntegrationContext {
     Order: typeof import("../src/modules/orders/order.model.js").Order;
     Favorite: typeof import("../src/modules/social/favorite.model.js").Favorite;
     Address: typeof import("../src/modules/social/address.model.js").Address;
+    Zone: typeof import("../src/modules/catalog/zone.model.js").Zone;
+    PartnerRequest: typeof import("../src/modules/partner/partner.model.js").PartnerRequest;
   };
 }
 
@@ -39,12 +41,14 @@ export async function bootstrapIntegration(): Promise<IntegrationContext> {
   const { Order } = await import("../src/modules/orders/order.model.js");
   const { Favorite } = await import("../src/modules/social/favorite.model.js");
   const { Address } = await import("../src/modules/social/address.model.js");
+  const { Zone } = await import("../src/modules/catalog/zone.model.js");
+  const { PartnerRequest } = await import("../src/modules/partner/partner.model.js");
 
   return {
     uri,
     mongoose: mongooseModule.default,
     app: createApp(),
-    models: { User, Session, Restaurant, MenuCategory, MenuItem, Order, Favorite, Address },
+    models: { User, Session, Restaurant, MenuCategory, MenuItem, Order, Favorite, Address, Zone, PartnerRequest },
   };
 }
 

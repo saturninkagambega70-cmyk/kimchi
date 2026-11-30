@@ -3,7 +3,11 @@ import { conflict, forbidden, notFound, unprocessable } from "../../lib/errors.j
 import { MenuItem } from "../catalog/menu.model.js";
 import { Restaurant, isOpenNow } from "../catalog/restaurant.model.js";
 import { canTransition, Order, type OrderStatus } from "./order.model.js";
-import type { AccessTokenPayload } from "../auth/tokens.js";
+import {
+  generateOrderAccessToken,
+  hashOrderAccessToken,
+  type AccessTokenPayload,
+} from "../auth/tokens.js";
 
 export interface OrderItemInput {
   menuItemId: string;
@@ -21,6 +25,19 @@ export interface CreateOrderInput {
   paymentMethod: "cash" | "mobile_money";
 }
 
+interface PreparedOrder {
+  restaurantId: Types.ObjectId;
+  items: Array<{
+    menuItemId: Types.ObjectId;
+    name: string;
+    qty: number;
+    unitPriceXof: number;
+    note?: string;
+  }>;
+  subtotalXof: number;
+  deliveryFeeXof: number;
+}
+
 let orderSeq = 0;
 async function nextOrderNumber(): Promise<string> {
   // KH-YYYYMMDD-XXXX based on count+random — simple, unique via index
@@ -30,7 +47,10 @@ async function nextOrderNumber(): Promise<string> {
   return `KH-${ymd}-${String(orderSeq).padStart(4, "0")}-${Math.floor(Math.random() * 900 + 100)}`;
 }
 
-export async function createOrder(customer: AccessTokenPayload, input: CreateOrderInput) {
+// Validations et calculs partagés entre commande authentifiée et commande
+// invitée : restaurant ouvert, plats existants/disponibles, prix recalculés
+// côté serveur, minimum et frais de livraison. Aucun prix du client.
+async function prepareOrder(input: CreateOrderInput): Promise<PreparedOrder> {
   const restaurant = await Restaurant.findById(input.restaurantId);
   if (!restaurant) throw notFound("Restaurant introuvable");
   if (!isOpenNow(restaurant as never)) throw conflict("Ce restaurant ne prend pas de commande actuellement");
@@ -38,7 +58,6 @@ export async function createOrder(customer: AccessTokenPayload, input: CreateOrd
     throw unprocessable("Adresse de livraison requise", { field: "address" });
   }
 
-  // Prix recalculés côté serveur — jamais depuis le client.
   const itemIds = input.items.map((i) => new Types.ObjectId(i.menuItemId));
   const menuItems = await MenuItem.find({ _id: { $in: itemIds }, restaurantId: restaurant._id, available: true });
   if (menuItems.length !== itemIds.length) {
@@ -60,24 +79,107 @@ export async function createOrder(customer: AccessTokenPayload, input: CreateOrd
     throw unprocessable(`Commande minimum : ${restaurant.minOrderXof} FCFA`, { field: "items", minOrderXof: restaurant.minOrderXof });
   }
   const deliveryFeeXof = input.fulfillmentMode === "delivery" ? (restaurant.deliveryFeeXof ?? 0) : 0;
+  return { restaurantId: restaurant._id, items, subtotalXof, deliveryFeeXof };
+}
 
+// Le hash du token invité est un secret : il ne doit jamais sortir du service.
+function publicOrder<T extends object>(order: T): Omit<T, "guestTokenHash"> {
+  const copy = { ...order } as unknown as Record<string, unknown>;
+  delete copy.guestTokenHash;
+  return copy as Omit<T, "guestTokenHash">;
+}
+
+export async function createOrder(customer: AccessTokenPayload, input: CreateOrderInput) {
+  const prepared = await prepareOrder(input);
   const order = await Order.create({
     orderNumber: await nextOrderNumber(),
     customerId: new Types.ObjectId(customer.sub),
-    restaurantId: restaurant._id,
-    items,
+    restaurantId: prepared.restaurantId,
+    items: prepared.items,
     status: "placed",
     fulfillmentMode: input.fulfillmentMode,
     ...(input.address ? { address: input.address } : {}),
     ...(input.contactName ? { contactName: input.contactName } : {}),
     ...(input.contactPhone ? { contactPhone: input.contactPhone } : {}),
-    subtotalXof,
-    deliveryFeeXof,
-    totalXof: subtotalXof + deliveryFeeXof,
+    subtotalXof: prepared.subtotalXof,
+    deliveryFeeXof: prepared.deliveryFeeXof,
+    totalXof: prepared.subtotalXof + prepared.deliveryFeeXof,
     paymentMethod: input.paymentMethod,
     statusHistory: [{ status: "placed", by: customer.sub }],
   });
   return order.toObject();
+}
+
+export async function createGuestOrder(input: CreateOrderInput) {
+  if (!input.contactName?.trim()) {
+    throw unprocessable("Nom de contact requis", { field: "contactName" });
+  }
+  if (!input.contactPhone?.trim()) {
+    throw unprocessable("Téléphone de contact requis", { field: "contactPhone" });
+  }
+  const prepared = await prepareOrder(input);
+  const guestToken = generateOrderAccessToken();
+  const order = await Order.create({
+    orderNumber: await nextOrderNumber(),
+    customerId: null,
+    guestTokenHash: hashOrderAccessToken(guestToken),
+    restaurantId: prepared.restaurantId,
+    items: prepared.items,
+    status: "placed",
+    fulfillmentMode: input.fulfillmentMode,
+    ...(input.address ? { address: input.address } : {}),
+    contactName: input.contactName,
+    contactPhone: input.contactPhone,
+    subtotalXof: prepared.subtotalXof,
+    deliveryFeeXof: prepared.deliveryFeeXof,
+    totalXof: prepared.subtotalXof + prepared.deliveryFeeXof,
+    paymentMethod: input.paymentMethod,
+    statusHistory: [{ status: "placed", by: "guest" }],
+  });
+  // Le token en clair n'apparaît QUE dans cette réponse ; le hash reste en DB.
+  return { order: publicOrder(order.toObject()), guestToken };
+}
+
+// Scope strict : _id + hash du token (+ absence de customerId). Aucune fuite
+// d'existence : token absent, erroné ou commande déjà claimée → 404.
+export async function getGuestOrder(token: string, id: string) {
+  const order = await Order.findOne({
+    _id: id,
+    customerId: null,
+    guestTokenHash: hashOrderAccessToken(token),
+  }).lean();
+  if (!order) throw notFound("Commande introuvable");
+  return order;
+}
+
+export async function cancelGuestOrder(token: string, id: string, reason?: string) {
+  const order = await getGuestOrder(token, id);
+  if (!canTransition(order.status as OrderStatus, "cancelled", "guest")) {
+    throw conflict(`Transition ${order.status} → cancelled non autorisée`);
+  }
+  return Order.findOneAndUpdate(
+    { _id: id, customerId: null, guestTokenHash: hashOrderAccessToken(token) },
+    {
+      $set: { status: "cancelled", ...(reason ? { cancelReason: reason } : {}) },
+      $push: { statusHistory: { status: "cancelled", by: "guest" } },
+    },
+    { new: true },
+  ).lean();
+}
+
+// Récupération des commandes invitées à la création d'un compte. Les tokens
+// invalides sont ignorés silencieusement ; un token consommé ne marche plus.
+export async function claimGuestOrders(userId: string, tokens: string[]): Promise<{ claimed: number }> {
+  const customerId = new Types.ObjectId(userId);
+  let claimed = 0;
+  for (const token of tokens) {
+    const result = await Order.updateOne(
+      { customerId: null, guestTokenHash: hashOrderAccessToken(token) },
+      { $set: { customerId }, $unset: { guestTokenHash: 1 } },
+    );
+    if (result.matchedCount > 0) claimed++;
+  }
+  return { claimed };
 }
 
 function actorFor(auth: AccessTokenPayload): "customer" | "restaurant" | "admin" {
@@ -104,7 +206,7 @@ async function findScopedOrder(auth: AccessTokenPayload, id: string) {
   const actor = actorFor(auth);
   const owner =
     actor === "admin" ||
-    (actor === "customer" && order.customerId.toString() === auth.sub) ||
+    (actor === "customer" && order.customerId?.toString() === auth.sub) ||
     (actor === "restaurant" && auth.restaurantId === order.restaurantId.toString());
   if (!owner) throw notFound("Commande introuvable"); // 404, pas 403 : ne pas fuiter
   return { order, actor };
@@ -141,7 +243,7 @@ export async function cancelOrder(auth: AccessTokenPayload, id: string, reason?:
 
 export async function rateOrder(auth: AccessTokenPayload, id: string, score: number, comment?: string) {
   const { order, actor } = await findScopedOrder(auth, id);
-  if (actor !== "customer" || order.customerId.toString() !== auth.sub) throw forbidden();
+  if (actor !== "customer" || order.customerId?.toString() !== auth.sub) throw forbidden();
   if (order.status !== "delivered") throw conflict("Seule une commande livrée peut être notée");
   if (order.rating?.score) throw conflict("Commande déjà notée");
   const updated = await Order.findByIdAndUpdate(

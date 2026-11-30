@@ -41,6 +41,10 @@ import 'features/favorites/data/favorites_remote_data_source.dart';
 import 'features/favorites/data/favorites_repository_impl.dart';
 import 'features/favorites/domain/repositories/favorites_repository.dart';
 import 'features/favorites/presentation/bloc/favorites_bloc.dart';
+import 'features/partner/data/partner_remote_data_source.dart';
+import 'features/partner/data/partner_repository_impl.dart';
+import 'features/partner/domain/repositories/partner_repository.dart';
+import 'features/partner/presentation/bloc/partner_cubit.dart';
 import 'features/onboarding/data/onboarding_storage.dart';
 import 'features/onboarding/presentation/bloc/onboarding_cubit.dart';
 import 'features/orders/data/orders_remote_data_source.dart';
@@ -58,6 +62,7 @@ import 'features/restaurant/presentation/bloc/review_cubit.dart';
 import 'features/restaurant_space/data/restaurant_space_remote_data_source.dart';
 import 'features/restaurant_space/data/restaurant_space_repository_impl.dart';
 import 'features/restaurant_space/domain/repositories/restaurant_space_repository.dart';
+import 'features/restaurant_space/presentation/bloc/restaurant_menu_bloc.dart';
 import 'features/restaurant_space/presentation/bloc/restaurant_space_bloc.dart';
 
 /// Composition root unique. Les écrans reçoivent leurs blocs via `BlocProvider`
@@ -194,6 +199,9 @@ Future<void> configureDependencies({
     ..registerFactory<RestaurantSpaceBloc>(
       () => RestaurantSpaceBloc(repository: sl<RestaurantSpaceRepository>()),
     )
+    ..registerFactory<RestaurantMenuBloc>(
+      () => RestaurantMenuBloc(repository: sl<RestaurantSpaceRepository>()),
+    )
     ..registerLazySingleton<AdminRemoteDataSource>(
       () => AdminRemoteDataSource(sl<ApiClient>()),
     )
@@ -202,6 +210,16 @@ Future<void> configureDependencies({
     )
     ..registerFactory<AdminBloc>(
       () => AdminBloc(repository: sl<AdminRepository>()),
+    )
+    // Demande « devenir restaurateur » (créée par l'écran partenaire).
+    ..registerLazySingleton<PartnerRemoteDataSource>(
+      () => PartnerRemoteDataSource(sl<ApiClient>()),
+    )
+    ..registerLazySingleton<PartnerRepository>(
+      () => PartnerRepositoryImpl(sl<PartnerRemoteDataSource>()),
+    )
+    ..registerFactory<PartnerCubit>(
+      () => PartnerCubit(repository: sl<PartnerRepository>()),
     )
     ..registerFactory<CatalogBloc>(
       () => CatalogBloc(repository: sl<CatalogRepository>()),
@@ -224,7 +242,10 @@ Future<void> configureDependencies({
     ..registerLazySingleton<OrdersRepository>(() {
       final injected = ordersRepository;
       if (injected != null) return injected;
-      return OrdersRepositoryImpl(sl<OrdersRemoteDataSource>());
+      return OrdersRepositoryImpl(
+        sl<OrdersRemoteDataSource>(),
+        tokenStorage: sl<TokenStorage>(),
+      );
     })
     ..registerFactory<CheckoutBloc>(
       () => CheckoutBloc(repository: sl<OrdersRepository>()),
@@ -245,6 +266,23 @@ Future<void> configureDependencies({
     ..registerFactory<OrderDetailBloc>(
       () => OrderDetailBloc(repository: sl<OrdersRepository>()),
     );
+}
+
+/// Récupère les commandes invitées après une connexion/inscription réussie.
+/// Best-effort : un échec réseau ne doit jamais bloquer l'authentification,
+/// les jetons restent stockés pour une tentative ultérieure.
+Future<void> claimGuestOrdersAfterAuth() async {
+  if (!sl.isRegistered<TokenStorage>() ||
+      !sl.isRegistered<OrdersRepository>()) {
+    return;
+  }
+  try {
+    final tokens = await sl<TokenStorage>().readGuestOrderTokens();
+    if (tokens.isEmpty) return;
+    await sl<OrdersRepository>().claimGuestOrders(tokens.values.toList());
+  } on Object {
+    // Le dashboard affichera les commandes au prochain refresh si besoin.
+  }
 }
 
 Future<SharedPreferences?> _sharedPreferences() async {

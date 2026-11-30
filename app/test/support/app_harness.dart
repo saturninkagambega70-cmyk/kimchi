@@ -176,6 +176,34 @@ class EmptyOrdersRepository implements OrdersRepository {
   }) async => const FailureResult<Order, Failure>(
     ServerFailure('notation désactivée en test', statusCode: 501),
   );
+
+  @override
+  Future<Result<GuestCheckoutResult, Failure>> createGuestOrder(
+    CreateOrderInput input,
+  ) async => const FailureResult<GuestCheckoutResult, Failure>(
+    ServerFailure('commande invitée désactivée en test', statusCode: 501),
+  );
+
+  @override
+  Future<Result<Order, Failure>> guestOrderDetail(
+    String orderId,
+    String accessToken,
+  ) async => const FailureResult<Order, Failure>(
+    ServerFailure('détail invité désactivé en test', statusCode: 501),
+  );
+
+  @override
+  Future<Result<Order, Failure>> guestCancelOrder(
+    String orderId,
+    String accessToken, {
+    String? reason,
+  }) async => const FailureResult<Order, Failure>(
+    ServerFailure('annulation invitée désactivée en test', statusCode: 501),
+  );
+
+  @override
+  Future<Result<int, Failure>> claimGuestOrders(List<String> tokens) async =>
+      const Success<int, Failure>(0);
 }
 
 class TestAuthBloc extends AuthBloc {

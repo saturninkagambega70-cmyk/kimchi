@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/theme/kimchi_icons.dart';
 
 import '../../../../core/domain/phone.dart';
@@ -61,6 +62,7 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
   late final List<TextEditingController> _digits;
   late final List<FocusNode> _digitFocus;
   List<api.Order> _createdOrders = const [];
+  Map<String, String> _guestTokens = const <String, String>{};
 
   @override
   void initState() {
@@ -280,7 +282,9 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
               : api.FulfillmentMode.delivery,
           paymentMethod: method,
           address: delivery.state.landmark,
-          contactName: user?.name,
+          // L'invité n'a pas de profil : le numéro vérifié sert de contact,
+          // exactement comme l'exige la route publique `/orders/guest`.
+          contactName: user?.name ?? contactPhone,
           contactPhone: contactPhone,
         ),
     ];
@@ -289,7 +293,15 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
           s.status == CheckoutStatus.success ||
           s.status == CheckoutStatus.failure,
     );
-    bloc.add(CheckoutSubmittedAll(drafts));
+    // Un visiteur qui a validé l'OTP de ce tunnel commande en invité : l'API
+    // crée la commande sans compte et renvoie un jeton opaque pour la suivre.
+    final guest = !context.read<AuthBloc>().state.isAuthenticated &&
+        delivery.state.phoneVerifiedFor(null);
+    if (guest) {
+      bloc.add(CheckoutSubmittedAllAsGuest(drafts));
+    } else {
+      bloc.add(CheckoutSubmittedAll(drafts));
+    }
     final result = await done;
     if (!mounted) return;
     if (result.isSuccess && result.orders.isNotEmpty) {
@@ -298,6 +310,7 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
       setState(() {
         _signInRequired = false;
         _createdOrders = result.orders;
+        _guestTokens = result.guestTokens;
         _payStep = _PayStep.success;
       });
     } else {
@@ -367,7 +380,10 @@ class _CheckoutFlowState extends State<CheckoutFlow> {
                         : 'client.checkout.moov',
                   ),
                 ),
-                _PayStep.success => _SuccessView(orders: _createdOrders),
+                _PayStep.success => _SuccessView(
+                  orders: _createdOrders,
+                  guestTokens: _guestTokens,
+                ),
                 _PayStep.failed => _FailedView(
                   failure: _failure,
                   needsSignIn: _signInRequired,
@@ -1134,9 +1150,13 @@ class _ProcessingView extends StatelessWidget {
 /// Succes — pop de confirmation, CTA vers le suivi. Une commande par
 /// restaurant : on affiche le nom et une référence courte pour chacune.
 class _SuccessView extends StatelessWidget {
-  const _SuccessView({required this.orders});
+  const _SuccessView({required this.orders, this.guestTokens = const {}});
 
   final List<api.Order> orders;
+
+  /// Présent seulement pour le parcours invité : le jeton n'est jamais mis
+  /// dans l'URL (il reste dans `extra` et le stockage sécurisé).
+  final Map<String, String> guestTokens;
 
   @override
   Widget build(BuildContext context) {
@@ -1210,6 +1230,18 @@ class _SuccessView extends StatelessWidget {
               label: t('client.checkout.track'),
               enabled: true,
               onTap: () {
+                final first = orders.isEmpty ? null : orders.first;
+                final token = first == null
+                    ? null
+                    : guestTokens[first.id];
+                final router = GoRouter.maybeOf(context);
+                if (token != null && first != null && router != null) {
+                  router.push(
+                    '/orders/${first.id}',
+                    extra: <String, dynamic>{'guestToken': token},
+                  );
+                  return;
+                }
                 final nav = Navigator.of(context, rootNavigator: true);
                 openTab(context, ShellCubit.tabOrders);
                 // Ferme checkout + panier pour atterrir sur l'onglet Commandes.

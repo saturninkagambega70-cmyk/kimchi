@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:equatable/equatable.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
@@ -42,7 +44,33 @@ abstract class TokenStorage {
   /// pour restaurer une session : `/auth/refresh` ne renvoie que les tokens.
   Future<String?> readCachedUser();
   Future<void> saveCachedUser(String json);
+
+  /// Jetons d'accès aux commandes passées en invité (`orderId → token`).
+  /// Ces secrets sont distincts de la session : un logout ne les supprime pas,
+  /// seule la récupération du compte (`POST /auth/claim`) les consomme.
+  Future<Map<String, String>> readGuestOrderTokens();
+  Future<void> saveGuestOrderToken(String orderId, String token);
+  Future<void> clearGuestOrderTokens();
+
   Future<void> clear();
+}
+
+/// Encode le registre des jetons invités sans jamais exposer le brut JSON.
+extension GuestTokenCodec on Map<String, String> {
+  String encodeGuestTokens() => jsonEncode(this);
+
+  static Map<String, String> decodeGuestTokens(String? raw) {
+    if (raw == null || raw.isEmpty) return <String, String>{};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return <String, String>{};
+      return decoded.map(
+        (key, value) => MapEntry<String, String>('$key', '$value'),
+      );
+    } on Object {
+      return <String, String>{};
+    }
+  }
 }
 
 /// Stockage en mémoire, utilisé par les tests et par le fallback sûr.
@@ -83,6 +111,21 @@ class InMemoryTokenStorage implements TokenStorage {
   Future<void> saveCachedUser(String json) async => _values['user'] = json;
 
   @override
+  Future<Map<String, String>> readGuestOrderTokens() async =>
+      GuestTokenCodec.decodeGuestTokens(_values['guestOrders']);
+
+  @override
+  Future<void> saveGuestOrderToken(String orderId, String token) async {
+    final all = await readGuestOrderTokens();
+    all[orderId] = token;
+    _values['guestOrders'] = all.encodeGuestTokens();
+  }
+
+  @override
+  Future<void> clearGuestOrderTokens() async =>
+      _values.remove('guestOrders');
+
+  @override
   Future<void> clear() async => _values.clear();
 }
 
@@ -104,6 +147,7 @@ class SecureTokenStorage implements TokenStorage {
   static const _kRefresh = 'kimchi_refresh_token';
   static const _kExpiresIn = 'kimchi_access_expires_in';
   static const _kUser = 'kimchi_auth_user';
+  static const _kGuestOrders = 'kimchi_guest_order_tokens';
 
   Future<T> _run<T>(
     Future<T> Function() secure,
@@ -158,6 +202,33 @@ class SecureTokenStorage implements TokenStorage {
   Future<void> saveCachedUser(String json) => _run(
     () => _storage.write(key: _kUser, value: json),
     () => _fallback.saveCachedUser(json),
+  );
+
+  @override
+  Future<Map<String, String>> readGuestOrderTokens() => _run(
+    () async => GuestTokenCodec.decodeGuestTokens(
+      await _storage.read(key: _kGuestOrders),
+    ),
+    () => _fallback.readGuestOrderTokens(),
+  );
+
+  @override
+  Future<void> saveGuestOrderToken(String orderId, String token) => _run(
+    () async {
+      final all = await readGuestOrderTokens();
+      all[orderId] = token;
+      await _storage.write(
+        key: _kGuestOrders,
+        value: all.encodeGuestTokens(),
+      );
+    },
+    () => _fallback.saveGuestOrderToken(orderId, token),
+  );
+
+  @override
+  Future<void> clearGuestOrderTokens() => _run(
+    () => _storage.delete(key: _kGuestOrders),
+    () => _fallback.clearGuestOrderTokens(),
   );
 
   @override

@@ -12,12 +12,15 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 // Machine à états pure — transitions autorisées + acteur requis.
-// customer : cancel tant que placed. restaurant : avance ses commandes.
-// admin : tout. delivered/cancelled = terminaux.
-const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Array<"customer" | "restaurant" | "admin">>>> = {
+// customer : cancel tant que placed. guest : cancel sa propre commande tant
+// que placed. restaurant : avance ses commandes. admin : tout.
+// delivered/cancelled = terminaux.
+export type OrderActor = "customer" | "guest" | "restaurant" | "admin";
+
+const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Array<OrderActor>>>> = {
   placed: {
     accepted: ["restaurant", "admin"],
-    cancelled: ["customer", "restaurant", "admin"],
+    cancelled: ["customer", "guest", "restaurant", "admin"],
   },
   accepted: { preparing: ["restaurant", "admin"], cancelled: ["restaurant", "admin"] },
   preparing: { ready: ["restaurant", "admin"], cancelled: ["restaurant", "admin"] },
@@ -27,7 +30,7 @@ const TRANSITIONS: Record<OrderStatus, Partial<Record<OrderStatus, Array<"custom
   cancelled: {},
 };
 
-export function canTransition(from: OrderStatus, to: OrderStatus, actor: "customer" | "restaurant" | "admin"): boolean {
+export function canTransition(from: OrderStatus, to: OrderStatus, actor: OrderActor): boolean {
   return (TRANSITIONS[from]?.[to] ?? []).includes(actor);
 }
 
@@ -54,7 +57,11 @@ const statusEventSchema = new Schema(
 const orderSchema = new Schema(
   {
     orderNumber: { type: String, required: true, unique: true },
-    customerId: { type: Schema.Types.ObjectId, ref: "User", required: true, index: true },
+    // Null pour une commande invitée : elle n'a pas encore de User.
+    // Le claim (création de compte) renseigne ce champ et retire le hash.
+    customerId: { type: Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    // Secret de récupération invité : SHA-256 du token opaque, jamais renvoyé.
+    guestTokenHash: { type: String, index: true, sparse: true, select: false },
     restaurantId: { type: Schema.Types.ObjectId, ref: "Restaurant", required: true, index: true },
     items: { type: [orderItemSchema], required: true },
     status: { type: String, enum: ORDER_STATUSES, required: true, default: "placed", index: true },

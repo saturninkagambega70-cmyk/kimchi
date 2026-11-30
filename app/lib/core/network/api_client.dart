@@ -76,8 +76,14 @@ class ApiClient {
   Future<Map<String, dynamic>> getJson(
     String path, {
     bool authenticated = false,
+    Map<String, String>? headers,
   }) async {
-    final data = await _send('GET', path, authenticated: authenticated);
+    final data = await _send(
+      'GET',
+      path,
+      authenticated: authenticated,
+      headers: headers,
+    );
     return asJson(data);
   }
 
@@ -85,12 +91,14 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? data,
     bool authenticated = false,
+    Map<String, String>? headers,
   }) async {
     final body = await _send(
       'POST',
       path,
       data: data,
       authenticated: authenticated,
+      headers: headers,
     );
     return asJson(body);
   }
@@ -164,6 +172,7 @@ class ApiClient {
     String path, {
     Map<String, dynamic>? data,
     required bool authenticated,
+    Map<String, String>? headers,
   }) async {
     try {
       final response = await _dio.request<dynamic>(
@@ -171,6 +180,7 @@ class ApiClient {
         data: data,
         options: Options(
           method: method,
+          headers: headers,
           extra: authenticated
               ? const <String, dynamic>{}
               : const <String, dynamic>{AuthInterceptor.skipAuthKey: true},

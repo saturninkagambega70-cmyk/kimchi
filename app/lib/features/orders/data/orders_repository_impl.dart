@@ -1,12 +1,19 @@
 import '../../../core/error/errors.dart';
+import '../../../core/network/token_storage.dart';
 import '../domain/entities/order.dart';
 import '../domain/repositories/orders_repository.dart';
 import 'orders_remote_data_source.dart';
 
 class OrdersRepositoryImpl implements OrdersRepository {
-  const OrdersRepositoryImpl(this._remote);
+  const OrdersRepositoryImpl(this._remote, {this.tokenStorage});
 
   final OrdersRemoteDataSource _remote;
+
+  /// Stockage des jetons des commandes invitées. Il est optionnel pour ne pas
+  /// casser les tests qui injectent un faux repository, mais l'application
+  /// réelle doit toujours le fournir : sans lui, le suivi invité serait perdu
+  /// au redémarrage.
+  final TokenStorage? tokenStorage;
 
   static const _malformed = ServerFailure(
     'Réponse API invalide',
@@ -56,6 +63,43 @@ class OrdersRepositoryImpl implements OrdersRepository {
         () => _remote.rate(orderId, score, comment),
       ),
     };
+  }
+
+  @override
+  Future<Result<GuestCheckoutResult, Failure>> createGuestOrder(
+    CreateOrderInput input,
+  ) async {
+    final result = await _run(() => _remote.createGuest(input));
+    final storage = tokenStorage;
+    final value = result.valueOrNull;
+    if (storage != null && value != null) {
+      await storage.saveGuestOrderToken(value.order.id, value.accessToken);
+    }
+    return result;
+  }
+
+  @override
+  Future<Result<Order, Failure>> guestOrderDetail(
+    String orderId,
+    String accessToken,
+  ) => _run(() => _remote.guestDetail(orderId, accessToken));
+
+  @override
+  Future<Result<Order, Failure>> guestCancelOrder(
+    String orderId,
+    String accessToken, {
+    String? reason,
+  }) => _run(() => _remote.guestCancel(orderId, accessToken, reason));
+
+  @override
+  Future<Result<int, Failure>> claimGuestOrders(List<String> tokens) async {
+    final result = await _run(() => _remote.claim(tokens));
+    // Les jetons sont consommés après récupération : ceux que le serveur n'a
+    // pas reconnus seraient de toute façon inutilisables.
+    if (result.isSuccess && tokenStorage != null) {
+      await tokenStorage!.clearGuestOrderTokens();
+    }
+    return result;
   }
 
   Future<Result<T, Failure>> _run<T>(Future<T> Function() call) async {

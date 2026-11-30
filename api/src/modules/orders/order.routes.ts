@@ -1,9 +1,21 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
+import rateLimit from "express-rate-limit";
 import { z } from "zod";
 import { objectIdSchema } from "../auth/auth.dto.js";
 import { requireAuth, requireRole } from "../auth/auth.middleware.js";
+import { unauthorized } from "../../lib/errors.js";
 import { ORDER_STATUSES } from "./order.model.js";
-import { cancelOrder, createOrder, getOrder, listOrders, rateOrder, transitionStatus } from "./order.service.js";
+import {
+  cancelGuestOrder,
+  cancelOrder,
+  createGuestOrder,
+  createOrder,
+  getGuestOrder,
+  getOrder,
+  listOrders,
+  rateOrder,
+  transitionStatus,
+} from "./order.service.js";
 import {
   bodySchema,
   paramsSchema,
@@ -90,3 +102,71 @@ ordersRouter.post("/:id/rating", requireRole("customer"), validate(paramsSchema(
     res.status(201).json({ data: await rateOrder(req.auth!, id, score, comment) });
   } catch (err) { next(err); }
 });
+
+// ── Commandes invitées (router PUBLIC, monté avant ordersRouter) ──────────
+declare module "express-serve-static-core" {
+  interface Request {
+    guestToken?: string;
+    guestOrder?: Awaited<ReturnType<typeof getGuestOrder>>;
+  }
+}
+
+export const guestOrdersRouter = Router();
+
+const guestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: { code: "rate_limited", message: "Trop de tentatives, réessayez plus tard" } },
+});
+guestOrdersRouter.use(guestLimiter);
+
+// Mêmes validations que createSchema, mais contact obligatoire pour un invité.
+const guestCreateSchema = createSchema.extend({
+  contactName: z.string().trim().min(1).max(80),
+  contactPhone: z.string().trim().min(1).max(20),
+});
+// Corps optionnel : une annulation peut être envoyée sans body.
+const guestCancelSchema = z.object({ reason: z.string().max(200).optional() }).strict().optional();
+
+async function requireGuestToken(req: Request, _res: Response, next: NextFunction) {
+  try {
+    const header = req.headers["x-guest-token"];
+    if (typeof header !== "string" || header.length === 0) throw unauthorized("Token invité requis");
+    // Le service hash le token et vérifie le scope strict _id + hash : un
+    // header absent donne 401, un token erroné donne 404 (pas de fuite).
+    req.guestOrder = await getGuestOrder(header, String(req.params.id ?? ""));
+    req.guestToken = header;
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
+guestOrdersRouter.post("/guest", validate(bodySchema(guestCreateSchema)), async (req, res, next) => {
+  try {
+    const body = validated<ValidatedBody<z.infer<typeof guestCreateSchema>>>(req).body;
+    res.status(201).json(await createGuestOrder(body));
+  } catch (err) { next(err); }
+});
+
+guestOrdersRouter.get("/guest/:id", validate(paramsSchema(idParams)), requireGuestToken, async (req, res, next) => {
+  try {
+    res.json({ data: req.guestOrder });
+  } catch (err) { next(err); }
+});
+
+guestOrdersRouter.post(
+  "/guest/:id/cancel",
+  validate(paramsSchema(idParams)),
+  validate(bodySchema(guestCancelSchema)),
+  requireGuestToken,
+  async (req, res, next) => {
+    try {
+      const { id } = validated<ValidatedParams<z.infer<typeof idParams>>>(req).params;
+      const body = validated<ValidatedBody<z.infer<typeof guestCancelSchema>>>(req).body;
+      res.json({ data: await cancelGuestOrder(req.guestToken!, id, body?.reason) });
+    } catch (err) { next(err); }
+  },
+);

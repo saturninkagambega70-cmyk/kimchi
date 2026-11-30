@@ -82,8 +82,8 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
   String? redirect(BuildContext context, GoRouterState state) {
     final auth = authBloc.state;
     // Restauration en cours : on ne bloque ni le shell ni l'onboarding.
-    if (auth.status == AuthStatus.unknown ||
-        auth.status == AuthStatus.authenticating) {
+    if (authBloc.state.status == AuthStatus.unknown ||
+        authBloc.state.status == AuthStatus.authenticating) {
       return null;
     }
     final location = state.matchedLocation;
@@ -140,8 +140,14 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
     ),
     GoRoute(
       path: 'orders/:id',
-      builder: (context, state) =>
-          orderDetailPage(state.pathParameters['id'] ?? ''),
+      builder: (context, state) {
+        final extra = state.extra;
+        final guestToken = extra is Map ? extra['guestToken']?.toString() : null;
+        return orderDetailPage(
+          state.pathParameters['id'] ?? '',
+          guestToken: guestToken,
+        );
+      },
     ),
   ];
 
@@ -229,6 +235,10 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
                         // CatalogBloc est fourni par KimchiApp (racine) :
                         // un seul état partagé par tous les onglets.
                         return BlocProvider<OrdersBloc>(
+                          // Une connexion peut rattacher des commandes invitées
+                          // (POST /auth/claim) : on recrée le bloc pour que
+                          // l'historique reflète immédiatement le compte.
+                          key: ValueKey('orders-home-${authBloc.state.status}'),
                           create: (_) =>
                               sl<OrdersBloc>()..add(const OrdersStarted()),
                           child: const HomeScreen(),
@@ -242,6 +252,7 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
                         );
                       case 2:
                         return BlocProvider<OrdersBloc>(
+                          key: ValueKey('orders-tab-${authBloc.state.status}'),
                           create: (_) =>
                               sl<OrdersBloc>()..add(const OrdersStarted()),
                           child: const OrdersScreen(),
@@ -250,6 +261,7 @@ GoRouter createAppRouter({required AuthBloc authBloc}) {
                         return const FavoritesScreen();
                       default:
                         return BlocProvider<OrdersBloc>(
+                          key: ValueKey('orders-account-${authBloc.state.status}'),
                           create: (_) =>
                               sl<OrdersBloc>()..add(const OrdersStarted()),
                           child: const AccountScreen(),

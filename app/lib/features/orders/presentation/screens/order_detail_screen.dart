@@ -69,7 +69,9 @@ class OrderDetailScreen extends StatelessWidget {
     }
 
     final status = order.status;
-    final rateable = order.canRate;
+    // Un visiteur suit/annule avec son jeton, mais ne note pas : la note est
+    // rattachée à un compte (`POST /orders/:id/rating` exige un JWT).
+    final rateable = order.canRate && !detail.isGuest;
 
     return Scaffold(
       backgroundColor: KimchiColors.ivory,

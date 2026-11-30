@@ -7,13 +7,18 @@ import { Order } from "../orders/order.model.js";
 import { User } from "../auth/user.model.js";
 import { objectIdSchema } from "../auth/auth.dto.js";
 import { notFound } from "../../lib/errors.js";
+import { PartnerRequest } from "../partner/partner.model.js";
+import { partnerListQuerySchema } from "../partner/partner.dto.js";
+import { approveRequest } from "../partner/partner.service.js";
 import {
   bodySchema,
   paramsSchema,
+  querySchema,
   validate,
   validated,
   type ValidatedBody,
   type ValidatedParams,
+  type ValidatedQuery,
 } from "../../middleware/validate.js";
 
 export const adminRouter = Router();
@@ -61,6 +66,35 @@ adminRouter.patch(
       const restaurant = await Restaurant.findByIdAndUpdate(id, { $set: body }, { new: true, runValidators: true }).lean();
       if (!restaurant) throw notFound("Restaurant introuvable");
       res.json({ data: restaurant });
+    } catch (err) { next(err); }
+  },
+);
+
+// ── Demandes « devenir restaurateur » ─────────────────────────────────────
+adminRouter.get(
+  "/partner-requests",
+  validate(querySchema(partnerListQuerySchema)),
+  async (req, res, next) => {
+    try {
+      const { page, limit, status } = validated<ValidatedQuery<z.infer<typeof partnerListQuerySchema>>>(req).query;
+      const [data, total] = await Promise.all([
+        PartnerRequest.find({ status }).sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean(),
+        PartnerRequest.countDocuments({ status }),
+      ]);
+      res.json({ data, meta: { page, limit, total } });
+    } catch (err) { next(err); }
+  },
+);
+
+const partnerRequestParams = z.object({ id: objectIdSchema }).strict();
+
+adminRouter.post(
+  "/partner-requests/:id/approve",
+  validate(paramsSchema(partnerRequestParams)),
+  async (req, res, next) => {
+    try {
+      const { id } = validated<ValidatedParams<z.infer<typeof partnerRequestParams>>>(req).params;
+      res.json({ data: await approveRequest(id) });
     } catch (err) { next(err); }
   },
 );

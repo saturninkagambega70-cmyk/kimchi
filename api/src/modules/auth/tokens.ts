@@ -34,3 +34,13 @@ export function generateRefreshToken(): string {
 export function hashRefreshToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+// Token opaque de récupération d'une commande invitée. Rien à voir avec les
+// secrets JWT : il est généré aléatoirement et seul son hash est persisté.
+export function generateOrderAccessToken(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+export function hashOrderAccessToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}

@@ -195,6 +195,23 @@ class Order extends Equatable {
   ];
 }
 
+/// Résultat d'une commande passée sans compte. Le jeton est un secret à usage
+/// unique par commande : il autorise le suivi/annulation et le rattachement
+/// (`POST /auth/claim`) lors de la création d'un compte. Le serveur ne renvoie
+/// jamais ce jeton ailleurs que dans cette réponse de création.
+class GuestCheckoutResult extends Equatable {
+  const GuestCheckoutResult({
+    required this.order,
+    required this.accessToken,
+  });
+
+  final Order order;
+  final String accessToken;
+
+  @override
+  List<Object?> get props => [order, accessToken];
+}
+
 class OrderPage extends Equatable {
   const OrderPage({
     required this.items,

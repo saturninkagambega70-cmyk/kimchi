@@ -81,6 +81,12 @@ class _AddressMapScreenState extends State<AddressMapScreen>
       duration: const Duration(milliseconds: 450),
     );
     _landmarkController = TextEditingController(text: widget.landmark ?? '');
+    // Le point GPS est une information, pas le repère de livraison : on le
+    // relève dès l'ouverture (silencieusement en cas d'échec) pour qu'il
+    // soit visible sans attendre un tap sur « Ma position ».
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _showMyPositionOnOpen();
+    });
   }
 
   @override
@@ -158,6 +164,32 @@ class _AddressMapScreenState extends State<AddressMapScreen>
           duration: const Duration(seconds: 2),
         ),
       );
+  }
+
+  /// Affiche la position réelle dès l'ouverture. Le repère rouge et le libellé
+  /// ne bougent pas : seul le point bleu est ajouté, puis la caméra cadre les
+  /// deux points pour que le GPS soit visible même si la carte était centrée
+  /// ailleurs (ex. position à Koudougou, pin en Ouaga).
+  Future<void> _showMyPositionOnOpen() async {
+    final position = await pickCurrentLocation(
+      context,
+      service: _location,
+      notifyOnFailure: false,
+    );
+    if (!mounted || position == null) return;
+    final target = LatLng(position.lat, position.lng);
+    setState(() => _myPosition = target);
+    if (_pin.latitude == target.latitude &&
+        _pin.longitude == target.longitude) {
+      return;
+    }
+    _mapController.fitCamera(
+      CameraFit.coordinates(
+        coordinates: [_pin, target],
+        padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 96),
+        maxZoom: 15,
+      ),
+    );
   }
 
   String _coordinatesLabelFor(GeoCoordinates position) =>

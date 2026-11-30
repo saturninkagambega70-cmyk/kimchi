@@ -48,6 +48,18 @@ final class CheckoutSubmittedAll extends CheckoutEvent {
   List<Object?> get props => [drafts];
 }
 
+/// Même tunnel, mais sans compte : chaque restaurant reçoit une commande
+/// invitée et le bloc conserve le jeton opaque permettant de la suivre puis de
+/// la récupérer lors de la création d'un compte.
+final class CheckoutSubmittedAllAsGuest extends CheckoutEvent {
+  const CheckoutSubmittedAllAsGuest(this.drafts);
+
+  final List<CreateOrderInput> drafts;
+
+  @override
+  List<Object?> get props => [drafts];
+}
+
 enum CheckoutStatus { initial, submitting, success, failure }
 
 final class CheckoutState extends Equatable {
@@ -55,12 +67,16 @@ final class CheckoutState extends Equatable {
     this.status = CheckoutStatus.initial,
     this.draft,
     this.orders = const <Order>[],
+    this.guestTokens = const <String, String>{},
     this.failure,
   });
 
   final CheckoutStatus status;
   final CreateOrderInput? draft;
   final List<Order> orders;
+
+  /// `orderId → jeton`, renseigné uniquement pour le parcours invité.
+  final Map<String, String> guestTokens;
   final Failure? failure;
 
   FieldError? fieldError(String field) {
@@ -72,7 +88,7 @@ final class CheckoutState extends Equatable {
   bool get isSuccess => status == CheckoutStatus.success;
 
   @override
-  List<Object?> get props => [status, draft, orders, failure];
+  List<Object?> get props => [status, draft, orders, guestTokens, failure];
 }
 
 /// Checkout : une seule commande par restaurant, POST `/orders`.
@@ -86,6 +102,7 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
     on<CheckoutDraftChanged>(_onDraftChanged);
     on<CheckoutSubmitted>(_onSubmitted);
     on<CheckoutSubmittedAll>(_onSubmittedAll);
+    on<CheckoutSubmittedAllAsGuest>(_onSubmittedAllAsGuest);
   }
 
   final OrdersRepository repository;
@@ -217,6 +234,99 @@ class CheckoutBloc extends Bloc<CheckoutEvent, CheckoutState> {
         status: CheckoutStatus.success,
         draft: drafts.first,
         orders: List.unmodifiable(created),
+      ),
+    );
+  }
+
+  Future<void> _onSubmittedAllAsGuest(
+    CheckoutSubmittedAllAsGuest event,
+    Emitter<CheckoutState> emit,
+  ) async {
+    final drafts = event.drafts;
+    if (drafts.isEmpty) {
+      emit(
+        const CheckoutState(
+          status: CheckoutStatus.failure,
+          failure: ServerFailure(
+            'Panier vide',
+            statusCode: 422,
+            code: 'validation',
+            fieldErrors: [FieldError('items', 'required')],
+          ),
+        ),
+      );
+      return;
+    }
+    for (final draft in drafts) {
+      final localError = _validate(draft);
+      if (localError != null) {
+        emit(
+          CheckoutState(
+            status: CheckoutStatus.failure,
+            draft: draft,
+            failure: localError,
+          ),
+        );
+        return;
+      }
+      // Le contact est obligatoire côté API pour une commande invitée.
+      if ((draft.contactName?.trim().isEmpty ?? true) ||
+          (draft.contactPhone?.trim().isEmpty ?? true)) {
+        emit(
+          CheckoutState(
+            status: CheckoutStatus.failure,
+            draft: draft,
+            failure: ServerFailure(
+              'validation_error',
+              statusCode: 422,
+              code: 'validation',
+              fieldErrors: [
+                if (draft.contactName?.trim().isEmpty ?? true)
+                  const FieldError('contactName', 'required'),
+                if (draft.contactPhone?.trim().isEmpty ?? true)
+                  const FieldError('contactPhone', 'required'),
+              ],
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    emit(
+      CheckoutState(
+        status: CheckoutStatus.submitting,
+        draft: drafts.first,
+      ),
+    );
+    final created = <Order>[];
+    final tokens = <String, String>{};
+    for (final draft in drafts) {
+      final result = await repository.createGuestOrder(draft);
+      if (isClosed) return;
+      final failure = result.failureOrNull;
+      if (failure != null) {
+        emit(
+          CheckoutState(
+            status: CheckoutStatus.failure,
+            draft: draft,
+            orders: List.unmodifiable(created),
+            guestTokens: Map.unmodifiable(tokens),
+            failure: failure,
+          ),
+        );
+        return;
+      }
+      final guest = result.valueOrNull!;
+      created.add(guest.order);
+      tokens[guest.order.id] = guest.accessToken;
+    }
+    emit(
+      CheckoutState(
+        status: CheckoutStatus.success,
+        draft: drafts.first,
+        orders: List.unmodifiable(created),
+        guestTokens: Map.unmodifiable(tokens),
       ),
     );
   }

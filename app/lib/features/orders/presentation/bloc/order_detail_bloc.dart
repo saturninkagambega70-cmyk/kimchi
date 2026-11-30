@@ -15,12 +15,16 @@ sealed class OrderDetailEvent extends Equatable {
 }
 
 final class OrderDetailOpened extends OrderDetailEvent {
-  const OrderDetailOpened(this.orderId);
+  const OrderDetailOpened(this.orderId, {this.guestToken});
 
   final String orderId;
 
+  /// Jeton opaque d'une commande passée sans compte. Quand il est présent,
+  /// le suivi et l'annulation utilisent les routes `/orders/guest/*`.
+  final String? guestToken;
+
   @override
-  List<Object?> get props => [orderId];
+  List<Object?> get props => [orderId, guestToken];
 }
 
 final class OrderDetailRefreshed extends OrderDetailEvent {
@@ -61,6 +65,7 @@ final class OrderDetailState extends Equatable {
     this.failure,
     this.actionStatus = OrderActionStatus.idle,
     this.actionFailure,
+    this.isGuest = false,
   });
 
   final OrderDetailStatus status;
@@ -68,6 +73,9 @@ final class OrderDetailState extends Equatable {
   final Failure? failure;
   final OrderActionStatus actionStatus;
   final Failure? actionFailure;
+
+  /// Vrai quand le suivi est ouvert via un jeton invité (pas de JWT).
+  final bool isGuest;
 
   bool get notFound =>
       status == OrderDetailStatus.failure &&
@@ -81,6 +89,7 @@ final class OrderDetailState extends Equatable {
     failure,
     actionStatus,
     actionFailure,
+    isGuest,
   ];
 }
 
@@ -102,12 +111,14 @@ class OrderDetailBloc extends Bloc<OrderDetailEvent, OrderDetailState> {
   final Duration pollInterval;
   Timer? _pollTimer;
   String? _orderId;
+  String? _guestToken;
 
   Future<void> _onOpened(
     OrderDetailOpened event,
     Emitter<OrderDetailState> emit,
   ) async {
     _orderId = event.orderId;
+    _guestToken = event.guestToken;
     await _load(emit, showLoading: true);
     _startPolling();
   }
@@ -137,20 +148,29 @@ class OrderDetailBloc extends Bloc<OrderDetailEvent, OrderDetailState> {
         OrderDetailState(
           status: OrderDetailStatus.loading,
           actionStatus: OrderActionStatus.idle,
+          isGuest: _guestToken != null,
         ),
       );
     }
-    final result = await repository.orderDetail(id);
+    final token = _guestToken;
+    final result = token == null
+        ? await repository.orderDetail(id)
+        : await repository.guestOrderDetail(id, token);
     if (isClosed) return;
     result.when(
       success: (order) => emit(
-        OrderDetailState(status: OrderDetailStatus.content, order: order),
+        OrderDetailState(
+          status: OrderDetailStatus.content,
+          order: order,
+          isGuest: token != null,
+        ),
       ),
       failure: (failure) => emit(
         OrderDetailState(
           status: OrderDetailStatus.failure,
           order: state.order,
           failure: failure,
+          isGuest: token != null,
         ),
       ),
     );
@@ -164,7 +184,14 @@ class OrderDetailBloc extends Bloc<OrderDetailEvent, OrderDetailState> {
     final current = state.order;
     if (id == null || current == null || !current.canCancel) return;
     emit(state.copyWithAction(OrderActionStatus.working));
-    final result = await repository.cancelOrder(id, reason: event.reason);
+    final token = _guestToken;
+    final result = token == null
+        ? await repository.cancelOrder(id, reason: event.reason)
+        : await repository.guestCancelOrder(
+          id,
+          token,
+          reason: event.reason,
+        );
     if (isClosed) return;
     result.when(
       success: (order) => emit(
@@ -172,6 +199,7 @@ class OrderDetailBloc extends Bloc<OrderDetailEvent, OrderDetailState> {
           status: OrderDetailStatus.content,
           order: order,
           actionStatus: OrderActionStatus.success,
+          isGuest: token != null,
         ),
       ),
       failure: (failure) => emit(
@@ -186,7 +214,10 @@ class OrderDetailBloc extends Bloc<OrderDetailEvent, OrderDetailState> {
   ) async {
     final id = _orderId;
     final current = state.order;
-    if (id == null || current == null || !current.canRate) return;
+    // La notation est réservée à un compte (JWT) : un invité ne peut pas noter.
+    if (id == null || current == null || !current.canRate || state.isGuest) {
+      return;
+    }
     if (event.score < 1 || event.score > 5) {
       emit(
         state.copyWithAction(
@@ -247,5 +278,6 @@ extension _OrderDetailStateCopy on OrderDetailState {
     failure: this.failure,
     actionStatus: status,
     actionFailure: failure,
+    isGuest: isGuest,
   );
 }

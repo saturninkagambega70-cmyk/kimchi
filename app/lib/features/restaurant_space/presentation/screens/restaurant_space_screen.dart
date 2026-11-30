@@ -10,9 +10,15 @@ import '../../../../core/utils/money.dart';
 import '../../../../widgets/empty_state.dart';
 import '../../../../widgets/press_scale.dart';
 import '../../../../widgets/stagger.dart';
+import '../../../../app/navigation.dart';
+import '../../../../injection.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
 import '../../../orders/domain/entities/order.dart';
+import '../bloc/restaurant_menu_bloc.dart';
 import '../bloc/restaurant_space_bloc.dart';
+import '../widgets/order_customer_info.dart';
 import '../widgets/restaurant_operation_controls.dart';
+import 'restaurant_menu_screen.dart';
 
 /// Espace restaurant : réglages réels de son restaurant + file des commandes.
 /// Le bloc est fourni par le routeur via `BlocProvider`; l'écran ne fait que
@@ -57,12 +63,84 @@ class _RestaurantSpaceScreenState extends State<RestaurantSpaceScreen> {
                   t('restaurant.orders.description'),
                   style: KimchiTheme.caption,
                 ),
+                const SizedBox(height: 12),
+                PressScale(
+                  onTap: () => _openMenu(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: KimchiColors.surface,
+                      borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                      border: Border.all(color: KimchiColors.sandStrong),
+                      boxShadow: KimchiShadows.card,
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          LucideIcons.utensilsCrossed,
+                          size: 18,
+                          color: KimchiColors.primary,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                t('restaurant.menu.title'),
+                                style: KimchiTheme.cardTitle,
+                              ),
+                              Text(
+                                t('restaurant.pro.menuHint'),
+                                style: KimchiTheme.caption,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(
+                          LucideIcons.chevronRight,
+                          size: 18,
+                          color: KimchiColors.inkSoft,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
                 const SizedBox(height: 16),
                 _body(context, bloc, state),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Ouvre le dashboard menu avec le restaurant du compte. Le `restaurantId`
+  /// vient du JWT via `AuthBloc` ; aucun champ éditable ne peut le remplacer.
+  void _openMenu(BuildContext context) {
+    String? restaurantId;
+    try {
+      restaurantId = context.read<AuthBloc>().state.user?.restaurantId;
+    } on Object {
+      // Écran isolé sans AuthBloc : on retombe sur l'id fourni au bloc.
+    }
+    restaurantId ??= context.read<RestaurantSpaceBloc>().restaurantId;
+    final id = restaurantId;
+    if (id == null || id.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(t('restaurant.menu.errors.notFound'))),
+      );
+      return;
+    }
+    pushTakeover<void>(
+      context,
+      BlocProvider<RestaurantMenuBloc>(
+        create: (_) => sl<RestaurantMenuBloc>(),
+        child: RestaurantMenuScreen(restaurantId: id),
       ),
     );
   }
@@ -308,6 +386,8 @@ class _OrderCard extends StatelessWidget {
             }),
             style: KimchiTheme.caption,
           ),
+          // Snapshot du client enregistré par l'API à la commande.
+          OrderCustomerInfo(order: order),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,

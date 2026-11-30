@@ -18,7 +18,7 @@ de faux statut, jamais de fausse position GPS).
 
 | Rôle | Description |
 |---|---|
-| `customer` | Parcourt le catalogue, commande, suit sa livraison, note son expérience. Commande possible en **invité** (pas de compte requis pour naviguer ; compte exigé à la commande et au suivi). |
+| `customer` | Parcourt le catalogue et les menus **publiquement**. Deux parcours de commande sont valides : avec un compte (`POST /orders`, Bearer JWT) **ou** en invité (`POST /orders/guest`, public, `contactName` + `contactPhone` obligatoires, jeton opaque `X-Guest-Token` pour suivre et annuler). Le compte permet ensuite de récupérer les commandes invitées (`POST /auth/claim`), d'enregistrer favoris et adresses, de noter et de retrouver tout l'historique. |
 | `restaurant` | Gère son menu (catalogue lu publiquement ; écriture admin/service), reçoit et traite les commandes (accepter → préparer → prête → récupérée). |
 | `admin` | Vue d'ensemble (compteurs), peut modifier tout statut de commande, gestion des restaurants. |
 
@@ -26,7 +26,8 @@ de faux statut, jamais de fausse position GPS).
 
 **Must**
 
-1. En tant qu'invité, je veux choisir une zone et voir les restaurants ouverts dans ma zone, pour commander sans créer de compte.
+1. En tant qu'invité, je veux choisir une zone et voir les restaurants ouverts dans ma zone, avec la possibilité de commander en invité puis de récupérer ma commande en créant un compte.
+1 bis. En tant qu'invité, je veux récupérer mes commandes invitées en créant un compte (`POST /auth/claim`), pour retrouver leur historique dans mon compte.
 2. En tant qu'invité, je veux rechercher un plat ou un restaurant par nom, pour trouver vite.
 3. En tant que client, je veux voir le menu d'un restaurant par catégories, pour choisir mes plats.
 4. En tant que client, je veux ajouter des plats au panier avec quantités et notes, pour composer ma commande.
@@ -94,19 +95,30 @@ Succès liste : `{ "data": [...], "meta": { "page", "limit", "total" } }`.
 | POST | `/auth/login` | public | 200 `{user, tokens}` | 401, 429 |
 | POST | `/auth/refresh` | refresh token (body) | 200 `{tokens}` rotation | 401 révoqué/réutilisé |
 | POST | `/auth/logout` | Bearer | 204 | 401 |
+| POST | `/auth/claim` | Bearer (compte), `{guestTokens:[...]}` | 200 commandes rattachées au compte | 401, 422 (jetons invalides/format) |
 | GET | `/zones` | public | 200 | — |
 | GET | `/restaurants?zoneId&page&limit&q` | public | 200 paginé | 422 |
 | GET | `/restaurants/:id` | public | 200 + `menu{categories,items}` | 404 |
 | PATCH | `/restaurants/:id` | restaurant (le sien), admin | 200 | 403, 404, 422 |
 | GET/POST/DELETE | `/favorites` `/favorites/:type/:id` | customer | 200/201/204 | 401, 404 |
 | GET/POST/DELETE | `/addresses` | customer | 200/201/204 | 401, 422 |
-| POST | `/orders` | customer (compte requis) | 201 commande | 422 (items, zone, min, horaires), 409 resto fermé |
+| POST | `/orders` | customer (compte, Bearer JWT) | 201 commande | 401, 422 (items, zone, min, horaires), 409 resto fermé |
+| POST | `/orders/guest` | public (invité, `contactName` + `contactPhone` obligatoires) | 201 commande + jeton opaque `X-Guest-Token` | 422 (contact, items, zone, min, horaires), 409 resto fermé |
+| GET | `/orders/guest/:id` | public, en-tête `X-Guest-Token` | 200 commande + checkpoints réels | 401/404 jeton absent, invalide ou étranger, 422 |
+| POST | `/orders/guest/:id/cancel` | public, en-tête `X-Guest-Token` | 200 commande annulée | 401/404 jeton absent, invalide ou étranger, 409 trop tard, 422 |
 | GET | `/orders` | customer (les siens) / restaurant (les siens) / admin (tous, `?restaurantId`) | 200 paginé | 401 |
 | GET | `/orders/:id` | idem, scopé | 200 | 403/404 |
 | PATCH | `/orders/:id/status` | restaurant (son resto) / admin | 200 | 409 transition invalide, 403 |
 | POST | `/orders/:id/cancel` | customer (auteur, si `placed`) | 200 | 409 trop tard |
 | POST | `/orders/:id/rating` | customer (auteur, si `delivered`) | 201 | 409 déjà noté |
 | GET | `/admin/overview` | admin | 200 compteurs | 403 |
+
+Les deux parcours sont valides : compte avant la commande, ou commande invitée
+puis récupération par `POST /auth/claim`. Le jeton `X-Guest-Token` est opaque,
+généré puis **hashé côté serveur** (jamais stocké en clair) et donne accès
+uniquement au suivi/annulation de la commande invitée. Dans les deux cas, les
+prix sont **toujours recalculés serveur** depuis `menuItems`, jamais acceptés
+depuis le body client. Aucun statut ni position GPS ne sont inventés.
 
 ### Règles d'autorisation (résumé BR)
 
@@ -138,6 +150,8 @@ Succès liste : `{ "data": [...], "meta": { "page", "limit", "total" } }`.
   ├─ /favorites            FavoritesBloc
   └─ /account              AccountBloc
 /checkout/guest|auth       CheckoutBloc — tunnel adresse→contact→paiement→confirm
+                           (`guest` = commande invitée, sans compte, avec
+                           jeton de commande `X-Guest-Token` ; `auth` = Bearer)
 /restaurants/:id           RestaurantBloc (menu par catégories)
 /items/:id                 détail plat → ajout panier
 /cart                      CartCubit (persisté, optimistic)
@@ -146,9 +160,13 @@ Succès liste : `{ "data": [...], "meta": { "page", "limit", "total" } }`.
 /admin                     vue overview (rôle admin)
 ```
 
-`redirect` global : routes `/account`, `/orders*`, `/checkout`, `/favorites`,
-`/restaurant-space`, `/admin` exigent `AuthState.authenticated` (sauf `/orders`
-consultable en invité → historique local, documenté). Invité → `/login?next=…`.
+`redirect` global : `/account`, `/checkout/auth`, `/favorites`,
+`/restaurant-space`, `/admin` exigent `AuthState.authenticated` ; `/checkout/guest`
+reste public (commande invitée avec `X-Guest-Token`). `/orders` est l'historique
+du compte : un invité y voit l'invitation à se connecter, mais suit ses
+commandes invitées via le jeton remis au checkout (`/orders/:id` avec
+`extra.guestToken`, jamais dans l'URL). Invité → `/login?next=…` pour les routes
+réservées au compte.
 
 ### Blocs (presentation)
 

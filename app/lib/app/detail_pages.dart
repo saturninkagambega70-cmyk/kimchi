@@ -36,7 +36,9 @@ Widget itemPage(
   ),
 );
 
-Widget orderDetailPage(String orderId) => BlocProvider<OrderDetailBloc>(
-  create: (_) => sl<OrderDetailBloc>()..add(OrderDetailOpened(orderId)),
-  child: OrderDetailScreen(orderId: orderId),
-);
+Widget orderDetailPage(String orderId, {String? guestToken}) =>
+    BlocProvider<OrderDetailBloc>(
+      create: (_) => sl<OrderDetailBloc>()
+        ..add(OrderDetailOpened(orderId, guestToken: guestToken)),
+      child: OrderDetailScreen(orderId: orderId),
+    );

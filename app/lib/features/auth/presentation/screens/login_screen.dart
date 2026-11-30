@@ -75,7 +75,12 @@ class _LoginViewState extends State<_LoginView> {
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
       listenWhen: (previous, current) => current.isAuthenticated,
-      listener: (context, state) => Navigator.of(context).maybePop(),
+      listener: (context, state) async {
+        // Un visiteur peut avoir commandé avant de se connecter : on rattache
+        // ses commandes au compte avant de refermer l'écran.
+        await claimGuestOrdersAfterAuth();
+        if (context.mounted) Navigator.of(context).maybePop();
+      },
       child: Scaffold(
         backgroundColor: KimchiColors.ivory,
         appBar: AppBar(

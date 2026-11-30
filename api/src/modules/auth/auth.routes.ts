@@ -1,8 +1,10 @@
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
+import { z } from "zod";
 import { loginSchema, refreshSchema, registerSchema } from "./auth.dto.js";
-import { login, logout, refresh, register } from "./auth.service.js";
-import { bodySchema, validate } from "../../middleware/validate.js";
+import { requireAuth } from "./auth.middleware.js";
+import { claimGuestOrdersForUser, login, logout, refresh, register } from "./auth.service.js";
+import { bodySchema, validate, validated, type ValidatedBody } from "../../middleware/validate.js";
 
 export const authRouter = Router();
 
@@ -45,6 +47,20 @@ authRouter.post("/logout", validate(bodySchema(refreshSchema)), async (req, res,
   try {
     await logout(req.body.refreshToken);
     res.status(204).end();
+  } catch (err) {
+    next(err);
+  }
+});
+
+const claimSchema = z.object({
+  guestTokens: z.array(z.string().min(1)).min(1).max(20),
+}).strict();
+
+// Réservé au user connecté : les tokens invités sont attachés à son compte.
+authRouter.post("/claim", requireAuth, validate(bodySchema(claimSchema)), async (req, res, next) => {
+  try {
+    const { guestTokens } = validated<ValidatedBody<z.infer<typeof claimSchema>>>(req).body;
+    res.json(await claimGuestOrdersForUser(req.auth!.sub, guestTokens));
   } catch (err) {
     next(err);
   }

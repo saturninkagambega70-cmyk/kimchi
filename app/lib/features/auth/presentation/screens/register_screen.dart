@@ -80,7 +80,12 @@ class _RegisterViewState extends State<_RegisterView> {
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
       listenWhen: (previous, current) => current.isAuthenticated,
-      listener: (context, state) => Navigator.of(context).maybePop(),
+      listener: (context, state) async {
+        // Le compte vient d'être créé : ses commandes invitées deviennent
+        // ses commandes, récupérables dans l'historique de l'onglet Commandes.
+        await claimGuestOrdersAfterAuth();
+        if (context.mounted) Navigator.of(context).maybePop();
+      },
       child: Scaffold(
         backgroundColor: KimchiColors.ivory,
         appBar: AppBar(

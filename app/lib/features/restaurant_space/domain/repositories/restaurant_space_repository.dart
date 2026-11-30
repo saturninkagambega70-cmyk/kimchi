@@ -1,5 +1,6 @@
 import '../../../../core/error/errors.dart';
 import '../../../orders/domain/entities/order.dart';
+import '../entities/restaurant_menu.dart';
 import '../entities/restaurant_operation.dart';
 
 /// Contrat Dart pur de l'espace restaurant : file des commandes, transitions
@@ -28,4 +29,29 @@ abstract interface class RestaurantSpaceRepository {
     String restaurantId,
     int valueXof,
   );
+
+  /// Menu : catégories et plats du restaurant courant. Aucune méthode
+  /// n'accepte un `restaurantId` venant du client de l'API autre que celui
+  /// attaché au compte (contrôlé côté serveur par `assertRestaurantAccess`).
+  Future<Result<List<MenuCategory>, Failure>> categories(String restaurantId);
+
+  Future<Result<List<MenuItem>, Failure>> items(String restaurantId);
+
+  Future<Result<MenuCategory, Failure>> createCategory(
+    String restaurantId,
+    String name,
+  );
+
+  Future<Result<MenuItem, Failure>> createItem(
+    String restaurantId,
+    MenuItemInput input,
+  );
+
+  Future<Result<MenuItem, Failure>> updateItem(
+    String restaurantId,
+    String itemId,
+    Map<String, dynamic> body,
+  );
+
+  Future<Result<void, Failure>> deleteItem(String restaurantId, String itemId);
 }

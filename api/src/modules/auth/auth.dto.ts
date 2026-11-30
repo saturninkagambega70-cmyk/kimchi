@@ -10,7 +10,6 @@ export const registerSchema = z
     password: passwordSchema,
     name: z.string().trim().min(1).max(80),
     phone: z.string().trim().max(20).optional(),
-    role: z.enum(["customer", "restaurant", "admin"]).optional(),
   })
   .strict();
 

@@ -50,6 +50,7 @@ Ids Mongo validés (`ObjectId`), corps/query/params validés par Zod `.strict()`
 | POST | `/auth/login` | public | 200 `{user, tokens}` | 401, 422 |
 | POST | `/auth/refresh` | refresh token (body) | 200 `{tokens}` rotatif | 401 révoqué/réutilisé, 422 |
 | POST | `/auth/logout` | refresh token (body) | 204 | 401, 422 |
+| POST | `/auth/claim` | Bearer, `{guestTokens:[...]}` | 200 commandes invitées rattachées au compte | 401, 422 |
 | GET | `/zones` | public | 200 `{data}` | — |
 | GET | `/restaurants?zoneId&q&page&limit` | public | 200 paginé + `openNow` | 422 |
 | GET | `/restaurants/:id` | public | 200 fiche + `menu{categories,items}` | 404, 422 |
@@ -68,7 +69,10 @@ Ids Mongo validés (`ObjectId`), corps/query/params validés par Zod `.strict()`
 | GET | `/addresses` | customer | 200 `{data}` | 401 |
 | POST | `/addresses` | customer | 201 adresse | 401, 422 |
 | DELETE | `/addresses/:id` | customer | 204 | 401, 404, 422 |
-| POST | `/orders` | customer | 201 commande (prix recalculés serveur) | 401, 409 resto fermé, 422 (items/zone/min) |
+| POST | `/orders` | customer (compte, Bearer JWT) | 201 commande (prix recalculés serveur) | 401, 409 resto fermé, 422 (items/zone/min) |
+| POST | `/orders/guest` | public (invité, `contactName` + `contactPhone` obligatoires) | 201 commande + jeton opaque `X-Guest-Token` (hashé côté serveur) | 409 resto fermé, 422 (contact/items/zone/min) |
+| GET | `/orders/guest/:id` | public, en-tête `X-Guest-Token` | 200 commande + checkpoints réels | 401/404 jeton invalide/étranger, 422 |
+| POST | `/orders/guest/:id/cancel` | public, en-tête `X-Guest-Token` | 200 commande annulée | 401/404 jeton invalide/étranger, 409 trop tard, 422 |
 | GET | `/orders?page&limit&restaurantId` | customer (siennes) / restaurant (siennes) / admin (toutes) | 200 paginé | 401, 422 |
 | GET | `/orders/:id` | idem, scopé | 200 commande | 401, 404 (anti-fuite), 422 |
 | PATCH | `/orders/:id/status` | restaurant (son resto), admin | 200 commande | 401, 403 rôle, 404, 409 transition invalide, 422 |
@@ -95,9 +99,22 @@ par `npm run seed` (upsert idempotent) et présents sur la base déployée :
 | `restaurant` | `chezawa@kimchi.bf` | `Resto1234!` | file des commandes de Chez Awa, transitions de statut |
 | `admin` | `admin@kimchi.bf` | `Admin1234!` | vue d'ensemble, gestion des restaurants |
 
-Un visiteur peut aussi parcourir le catalogue et le menu en invité ; un compte
-est demandé seulement pour commander et suivre. Les inscriptions clientes
-libres restent possibles via `POST /auth/register`.
+Un visiteur peut parcourir le catalogue et les menus **publiquement**, puis
+choisir entre deux parcours également valides :
+
+1. **Compte d'abord** — créer son compte (`POST /auth/register`, ou l'un des
+   comptes de test ci-dessus), puis commander avec `POST /orders` (Bearer JWT).
+2. **Commande invitée d'abord** — `POST /orders/guest` est public et exige
+   `contactName` + `contactPhone` ; la réponse fournit un jeton opaque
+   `X-Guest-Token` (hashé côté serveur) qui permet de suivre
+   (`GET /orders/guest/:id`) et d'annuler (`POST /orders/guest/:id/cancel`) la
+   commande. En créant un compte ensuite, `POST /auth/claim` (Bearer +
+   `{guestTokens:[...]}`) rattache ces commandes invitées au compte.
+
+Le compte reste nécessaire pour les favoris, les adresses, les notations et
+pour retrouver tout l'historique après récupération. Aucun faux statut, aucun
+faux GPS ; les prix sont toujours recalculés côté serveur depuis `menuItems`.
+Les inscriptions clientes libres restent possibles via `POST /auth/register`.
 
 ## Tests
 

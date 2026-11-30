@@ -2,7 +2,9 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/api_error_mapper.dart';
 import '../../orders/data/models/order_dto.dart';
 import '../../orders/domain/entities/order.dart';
+import '../domain/entities/restaurant_menu.dart';
 import '../domain/entities/restaurant_operation.dart';
+import 'models/restaurant_menu_dto.dart';
 import 'models/restaurant_operation_dto.dart';
 
 /// Accès HTTP de l'espace restaurant. Tout Dio reste dans [ApiClient] : cette
@@ -52,6 +54,71 @@ class RestaurantSpaceRemoteDataSource {
       authenticated: true,
     );
     return RestaurantOperationDto.fromJson(json['data']);
+  }
+
+  /// Menu du restaurant — le `:id` de l'URL vient toujours du JWT du compte
+  /// (ou d'un admin), jamais d'un champ modifiable par l'UI.
+  Future<List<MenuCategory>> categories(String restaurantId) async {
+    final json = await _api.getJson(
+      '/restaurants/$restaurantId/menu/categories',
+      authenticated: true,
+    );
+    return RestaurantMenuDto.list(
+      json['data'],
+      RestaurantMenuDto.categoryFromJson,
+    );
+  }
+
+  Future<List<MenuItem>> items(
+    String restaurantId, {
+    String? categoryId,
+  }) async {
+    final query = categoryId == null || categoryId.isEmpty
+        ? ''
+        : '?categoryId=${Uri.encodeQueryComponent(categoryId)}';
+    final json = await _api.getJson(
+      '/restaurants/$restaurantId/menu/items$query',
+      authenticated: true,
+    );
+    return RestaurantMenuDto.list(json['data'], RestaurantMenuDto.itemFromJson);
+  }
+
+  Future<MenuCategory> createCategory(String restaurantId, String name) async {
+    final json = await _api.postJson(
+      '/restaurants/$restaurantId/menu/categories',
+      data: RestaurantMenuDto.categoryBody(name),
+      authenticated: true,
+    );
+    return RestaurantMenuDto.categoryFromJson(json['data']);
+  }
+
+  Future<MenuItem> createItem(String restaurantId, MenuItemInput input) async {
+    final json = await _api.postJson(
+      '/restaurants/$restaurantId/menu/items',
+      data: input.toBody(),
+      authenticated: true,
+    );
+    return RestaurantMenuDto.itemFromJson(json['data']);
+  }
+
+  Future<MenuItem> updateItem(
+    String restaurantId,
+    String itemId,
+    Map<String, dynamic> body,
+  ) async {
+    final json = await _api.patchJson(
+      '/restaurants/$restaurantId/menu/items/$itemId',
+      data: body,
+      authenticated: true,
+    );
+    return RestaurantMenuDto.itemFromJson(json['data']);
+  }
+
+  Future<void> deleteItem(String restaurantId, String itemId) async {
+    await _api.deleteVoid(
+      '/restaurants/$restaurantId/menu/items/$itemId?permanent=true',
+      authenticated: true,
+    );
   }
 
   Order _oneOrder(Object? value) {

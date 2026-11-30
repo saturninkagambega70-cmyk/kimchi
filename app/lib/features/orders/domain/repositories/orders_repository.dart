@@ -16,4 +16,24 @@ abstract interface class OrdersRepository {
     required int score,
     String? comment,
   });
+
+  /// Parcours invité : commande puis récupération optionnelle par le compte.
+  Future<Result<GuestCheckoutResult, Failure>> createGuestOrder(
+    CreateOrderInput input,
+  );
+
+  Future<Result<Order, Failure>> guestOrderDetail(
+    String orderId,
+    String accessToken,
+  );
+
+  Future<Result<Order, Failure>> guestCancelOrder(
+    String orderId,
+    String accessToken, {
+    String? reason,
+  });
+
+  /// Attache les commandes invitées au compte connecté. Le nombre renvoyé
+  /// correspond aux commandes réellement récupérées.
+  Future<Result<int, Failure>> claimGuestOrders(List<String> tokens);
 }

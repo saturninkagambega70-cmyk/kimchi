@@ -14,15 +14,19 @@ LocationService defaultLocationService() =>
     : const GeolocatorLocationService();
 
 /// Parcours GPS partagé (carte plein écran + aperçu du tunnel) : permission,
-/// service système, position, et erreurs toujours traduites en SnackBar.
+/// service système, position, et erreurs traduites en SnackBar quand
+/// [notifyOnFailure] est vrai (défaut). Les tentatives automatiques à
+/// l'ouverture d'un écran passent `notifyOnFailure: false` : l'utilisateur
+/// n'a pas demandé cette lecture, on échoue donc silencieusement.
 /// Ne lance jamais d'exception vers l'UI.
 Future<GeoCoordinates?> pickCurrentLocation(
   BuildContext context, {
   LocationService? service,
+  bool notifyOnFailure = true,
 }) async {
   // Capturé avant le premier await : aucun BuildContext n'est traversé
   // après une attente asynchrone (règle use_build_context_synchronously).
-  final messenger = ScaffoldMessenger.maybeOf(context);
+  final messenger = notifyOnFailure ? ScaffoldMessenger.maybeOf(context) : null;
   final source = service ?? defaultLocationService();
   try {
     if (!await source.isEnabled()) {

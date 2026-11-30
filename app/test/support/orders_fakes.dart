@@ -88,6 +88,11 @@ class StubOrdersRepository implements OrdersRepository {
   int detailCalls = 0;
   int cancelCalls = 0;
   int rateCalls = 0;
+  int guestCreateCalls = 0;
+  int guestDetailCalls = 0;
+  int guestCancelCalls = 0;
+  int claimCalls = 0;
+  List<String> lastClaimedTokens = const <String>[];
   CreateOrderInput? lastInput;
 
   @override
@@ -162,6 +167,59 @@ class StubOrdersRepository implements OrdersRepository {
     final failure = rateFailure;
     if (failure != null) return FailureResult<Order, Failure>(failure);
     return Success<Order, Failure>(ratedOrder);
+  }
+
+  @override
+  Future<Result<GuestCheckoutResult, Failure>> createGuestOrder(
+    CreateOrderInput input,
+  ) async {
+    guestCreateCalls++;
+    lastInput = input;
+    final failure = createFailure;
+    if (failure != null) {
+      return FailureResult<GuestCheckoutResult, Failure>(failure);
+    }
+    final order = await createOrder(input);
+    return order.when(
+      success: (value) => Success<GuestCheckoutResult, Failure>(
+        GuestCheckoutResult(
+          order: value,
+          accessToken: 'guest-token-${value.id}',
+        ),
+      ),
+      failure: (error) =>
+          FailureResult<GuestCheckoutResult, Failure>(error),
+    );
+  }
+
+  @override
+  Future<Result<Order, Failure>> guestOrderDetail(
+    String orderId,
+    String accessToken,
+  ) async {
+    guestDetailCalls++;
+    final failure = detailFailure;
+    if (failure != null) return FailureResult<Order, Failure>(failure);
+    return Success<Order, Failure>(detailOrder);
+  }
+
+  @override
+  Future<Result<Order, Failure>> guestCancelOrder(
+    String orderId,
+    String accessToken, {
+    String? reason,
+  }) async {
+    guestCancelCalls++;
+    final failure = cancelFailure;
+    if (failure != null) return FailureResult<Order, Failure>(failure);
+    return Success<Order, Failure>(cancelledOrder);
+  }
+
+  @override
+  Future<Result<int, Failure>> claimGuestOrders(List<String> tokens) async {
+    claimCalls++;
+    lastClaimedTokens = tokens;
+    return Success<int, Failure>(tokens.length);
   }
 }
 
