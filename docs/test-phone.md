@@ -38,9 +38,15 @@ curl https://kimchi-api-5jn7.onrender.com/health
 
 ```bash
 cd ~/Documents/mobile/kimchi/app
+sha256sum build/app/outputs/flutter-apk/app-release.apk
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 adb shell am start -n bf.kimchi.app/.MainActivity
 ```
+
+Empreinte de l'APK construit avec les dernières modifications (menu restaurant,
+carte GPS, checkout invité) : `c30a97f03e88dbe842daca00cc03efb2f5545a5535024cf6adbe381400fa1edf`.
+Les anciennes versions citées dans l'issue #11 (`575924bb…`, `81dd8b91…`, etc.)
+ne contiennent pas ces ajouts : installer celle-ci.
 
 Désinstaller / réinstaller proprement :
 
@@ -156,7 +162,10 @@ python3 /tmp/opencode/make_design_pdf.py   # si le script est encore présent
 
 1. **Invité** : écran d'accueil → zone Ouaga 2000 → 2 restaurants → recherche → fiche restaurant → ajouter un plat au panier.
 2. **Client** : Profil → Se connecter (`client@kimchi.bf`) → adresse + téléphone → commande → suivi par checkpoints réels.
-3. **Restaurant** : se connecter avec `chezawa@kimchi.bf` → Espace restaurant → accepter la commande, la faire avancer.
+3. **Restaurant** : se connecter avec `chezawa@kimchi.bf` → Espace restaurant :
+   - la file affiche **qui a commandé** (nom + téléphone), le repère et les plats ;
+   - accepter la commande, la faire avancer (`placed → accepted → preparing → ready`) ;
+   - ouvrir la tuile **Menu** : catégories, plats, prix XOF, bascule Disponible/Indisponible, ajout/édition/suppression d'un plat. Vérifier qu'une modification apparaît ensuite dans le catalogue client.
 4. **Admin** : `admin@kimchi.bf` → vue d'ensemble (compteurs, CA).
 5. **Langue** : Profil → Langue → FR/EN (le changement est immédiat et persisté).
 
