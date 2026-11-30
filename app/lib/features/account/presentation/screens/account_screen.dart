@@ -154,6 +154,16 @@ class AccountScreen extends StatelessWidget {
                 user: authUser,
                 displayName: accountState.displayName,
               ),
+            // F7 : une panne de chargement du profil/adresses ne doit pas être
+            // masquée par les états vides. Bandeau compact + retry explicite,
+            // same vocabulaire visuel que le bandeau Favoris.
+            if (accountState.failure != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _AccountErrorBanner(
+                  onRetry: () => context.read<AccountBloc>().retry(authUser),
+                ),
+              ),
             const SizedBox(height: 24),
             _SectionHeader(
               title: t('account.favorites'),
@@ -268,7 +278,14 @@ class AccountScreen extends StatelessWidget {
             const SizedBox(height: 24),
             Text(t('account.addresses'), style: KimchiTheme.h3),
             const SizedBox(height: 12),
-            if (landmarks.isEmpty)
+            if (accountState.isLoading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: CircularProgressIndicator(color: KimchiColors.primary),
+                ),
+              )
+            else if (landmarks.isEmpty)
               _InlineHint(
                 icon: LucideIcons.mapPin,
                 title: t('account.emptyAddresses'),
@@ -1225,6 +1242,53 @@ class _InlineHint extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bandeau erreur + retry du profil (F7) — mêmes couleurs et même vocabulaire
+/// que le bandeau d'erreur Favoris, aucun nouveau token visuel.
+class _AccountErrorBanner extends StatelessWidget {
+  const _AccountErrorBanner({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: KimchiColors.surface,
+        borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+        border: Border.all(color: KimchiColors.sandStrong),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            LucideIcons.alertCircle,
+            size: 20,
+            color: KimchiColors.primary,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(t('auth.errors.server'), style: KimchiTheme.caption),
+          ),
+          PressScale(
+            onTap: onRetry,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              child: Text(
+                t('auth.retry'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: KimchiColors.primary,
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );

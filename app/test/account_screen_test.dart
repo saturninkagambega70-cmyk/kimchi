@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kimchi_client/core/error/errors.dart';
 import 'package:kimchi_client/core/i18n/i18n.dart';
+import 'package:kimchi_client/features/account/presentation/bloc/account_state.dart';
 import 'package:kimchi_client/features/account/presentation/screens/account_screen.dart';
 import 'package:kimchi_client/features/auth/domain/entities/auth_session.dart';
 import 'package:kimchi_client/features/auth/presentation/screens/login_screen.dart';
@@ -96,6 +98,25 @@ void main() {
     final harness = await _pumpAccount(tester, signedIn: true);
     expect(tester.takeException(), isNull);
     expect(find.text(t('account.signOut')), findsOneWidget);
+    await harness.dispose();
+  });
+
+  testWidgets('échec du profil : bandeau erreur + retry (F7)', (tester) async {
+    final harness = await _pumpAccount(tester, signedIn: true);
+    await tester.pumpAndSettle();
+    harness.account.emit(
+      AccountState(
+        status: AccountStatus.failure,
+        user: harness.auth.state.user,
+        failure: const NetworkFailure(message: 'network_error'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(t('auth.errors.server')), findsOneWidget);
+    expect(find.text(t('auth.retry')), findsOneWidget);
+    await tester.tap(find.text(t('auth.retry')));
+    await tester.pumpAndSettle();
+    expect(find.text(t('auth.errors.server')), findsNothing);
     await harness.dispose();
   });
 

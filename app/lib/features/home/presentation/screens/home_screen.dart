@@ -171,6 +171,57 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ),
+            // F7 : avec un cache non vide, une panne réseau ne doit pas rester
+            // invisible. On garde les cartes affichées et on ajoute un bandeau
+            // discret avec retry (ou l'honnêteté « données locales »).
+            if (cards.isNotEmpty &&
+                (catalog.failure != null || catalog.fromCache))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KimchiColors.surface,
+                    borderRadius: BorderRadius.circular(KimchiRadius.x2l),
+                    border: Border.all(color: KimchiColors.sandStrong),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        LucideIcons.alertCircle,
+                        size: 18,
+                        color: KimchiColors.inkSoft,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          t(
+                            catalog.failure != null
+                                ? 'client.home.offlineBanner'
+                                : 'client.home.cacheBanner',
+                          ),
+                          style: KimchiTheme.caption,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => context.read<CatalogBloc>().add(
+                          const CatalogRefreshed(),
+                        ),
+                        child: Text(
+                          t('auth.retry'),
+                          style: const TextStyle(
+                            color: KimchiColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             // ── Banniere promo — carousel auto (texte + photo, fond deep) ────
             // Le slide 1 reprend la salutation (« Bon appetit / Que
             // mangez-vous ? ») ; les autres ne montrent que des infos reelles

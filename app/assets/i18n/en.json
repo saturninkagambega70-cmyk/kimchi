@@ -97,7 +97,9 @@
       "bannerCta": "See",
       "bannerCtaMenus": "See menus",
       "bannerCtaOrder": "Order",
-      "deliveryOpenHint": "Delivery from 1,000 FCFA · Open now"
+      "deliveryOpenHint": "Delivery from 1,000 FCFA · Open now",
+      "offlineBanner": "Offline — showing data saved on this device.",
+      "cacheBanner": "Saved on this device — refreshing now."
     },
     "onboarding": {
       "back": "Back",
