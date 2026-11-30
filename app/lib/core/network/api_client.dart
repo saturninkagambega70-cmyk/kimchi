@@ -64,9 +64,12 @@ class ApiClient {
 
   static BaseOptions _options(String url) => BaseOptions(
     baseUrl: url,
-    connectTimeout: const Duration(seconds: 10),
-    sendTimeout: const Duration(seconds: 10),
-    receiveTimeout: const Duration(seconds: 10),
+    // L'API est hebergée sur Render (plan free) : apres inactivite le service
+    // se reveille en 30-50 s. Un timeout de 10 s affichait a tort
+    // « Pas de connexion » des que le demo commençait.
+    connectTimeout: const Duration(seconds: 60),
+    sendTimeout: const Duration(seconds: 60),
+    receiveTimeout: const Duration(seconds: 60),
     headers: const {'Content-Type': 'application/json'},
   );
 
