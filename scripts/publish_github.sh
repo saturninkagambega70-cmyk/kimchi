@@ -28,8 +28,22 @@ if ! git remote get-url "$REMOTE" >/dev/null 2>&1; then
   git remote add "$REMOTE" "https://github.com/$REPO.git"
 fi
 
-echo "Push de main vers $REPO..."
-git -c http.extraHeader="Authorization: Bearer $TOKEN" push -u "$REMOTE" main
+BRANCH="feature/kimchi-complete"
+echo "Push de main vers $REPO:$BRANCH..."
+git -c http.extraHeader="Authorization: Bearer $TOKEN" \
+  push -u "$REMOTE" "main:$BRANCH"
+
+echo "Ouverture de la PR $BRANCH -> main (si absente)..."
+PR_URL="$(curl -fsS -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d "{\"title\":\"Kimchi complet — menu restaurateur, GPS, checkout invité, partner\",\"head\":\"$BRANCH\",\"base\":\"main\",\"body\":\"Apporte tout le projet Kimchi : client, restaurateur, admin, API et APK release.\"}" \
+  "https://api.github.com/repos/$REPO/pulls" \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin).get("html_url",""))' 2>/dev/null || true)"
+if [[ -n "$PR_URL" ]]; then
+  echo "PR: $PR_URL"
+else
+  echo "PR déjà existante ou non créée (vérifiez sur GitHub)."
+fi
 
 echo "Recherche de la release $TAG..."
 UPLOAD_URL="$(curl -fsS -H "Authorization: Bearer $TOKEN" \
